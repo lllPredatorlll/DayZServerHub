@@ -119,7 +119,7 @@ def fetch_latest_release(
         low = name.lower()
         if low == "dayzserverhub.exe":
             exe_asset = a
-        elif low.endswith(".exe") and exe_asset is None:
+        elif low.endswith(".exe") and "setup" not in low and "installer" not in low and exe_asset is None:
             exe_asset = a
         elif low in ("dayzserverhub.exe.sha256", "sha256sums.txt") or low.endswith(".sha256"):
             sha_asset = a

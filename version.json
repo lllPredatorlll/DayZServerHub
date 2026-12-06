@@ -3,9 +3,10 @@
   "version": "1.0.0",
   "tag": "v1.0.0",
   "asset_name": "DayZServerHub.exe",
-  "size": 50768597,
-  "sha256": "cf5163bbdbaede373f8e0e7ee9c46fd68375fea1964ebefd05b8f04c8157b3ca",
+  "size": 50769456,
+  "sha256": "f17aac6f78359664361bb4452a9b6bf7772de4642ac762342dfcf545a2c9fa89",
   "download_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/download/v1.0.0/DayZServerHub.exe",
+  "installer_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/download/v1.0.0/DayZServerHub_Setup_1.0.0.exe",
   "html_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/tag/v1.0.0",
-  "notes": "Initial public release of DayZServerHub with native Steamworks Workshop integration, smart server subscriptions, Discord auto-discovery, 8 languages, and automatic GitHub Releases updater."
+  "notes": "DayZServerHub v1.0.0 with Windows Installer, native Steamworks Workshop integration, smart server subscriptions, Discord auto-discovery, 8 languages, and automatic GitHub Releases updater."
 }

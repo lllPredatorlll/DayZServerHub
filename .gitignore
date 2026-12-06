@@ -19,6 +19,8 @@ dist/
 *.exe
 *.new
 *.sha256
+installer/*.bmp
+dayzserverhub_logo.png
 
 # IDE & editor settings
 .idea/

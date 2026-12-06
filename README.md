@@ -27,7 +27,7 @@ Also supported:
 
 ## Download
 
-Download the latest standalone **`DayZServerHub.exe`** from the [Releases](https://github.com/lllPredatorlll/DayZServerHub/releases/latest) page.
+Download **`DayZServerHub_Setup_1.0.0.exe`** (Windows Installer — recommended) or the standalone **`DayZServerHub.exe`** from the [Releases](https://github.com/lllPredatorlll/DayZServerHub/releases/latest) page.
 
 ## Build From Source
 
@@ -35,9 +35,12 @@ Download the latest standalone **`DayZServerHub.exe`** from the [Releases](https
 python -m venv .venv
 .venv\Scripts\pip install PySide6 requests pyinstaller
 .venv\Scripts\python.exe build_exe.py
+.venv\Scripts\python.exe build_installer.py
 ```
 
-The standalone executable is generated at `dist\DayZServerHub.exe`.
+Outputs:
+- Standalone executable: `dist\DayZServerHub.exe`
+- Windows installer (Inno Setup 6): `dist\DayZServerHub_Setup_<version>.exe`
 
 ## License
 
