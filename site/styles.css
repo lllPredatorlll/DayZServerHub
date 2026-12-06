@@ -424,6 +424,82 @@ input {
   color: var(--text-bright);
 }
 
+/* ===== Real App Screenshot Showcase & Lightbox ===== */
+.app-screenshot-card {
+  margin: 0;
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-window);
+  box-shadow: var(--shadow-window);
+  cursor: zoom-in;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.app-screenshot-card:hover {
+  transform: translateY(-2px);
+  border-color: #465066;
+  box-shadow: 0 32px 86px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(122, 201, 167, 0.16);
+}
+
+.app-screenshot-img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(5, 7, 10, 0.88);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+
+.lightbox.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.lightbox-img {
+  max-width: min(94vw, 1400px);
+  max-height: 90vh;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.85);
+}
+
+.lightbox-close {
+  position: fixed;
+  top: 18px;
+  right: 22px;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--text-bright);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.lightbox-close:hover {
+  background: rgba(180, 48, 66, 0.85);
+  border-color: rgba(215, 75, 95, 0.9);
+}
+
 /* ===== Interactive App Window Mockup ===== */
 .app-window {
   background: var(--bg-window);

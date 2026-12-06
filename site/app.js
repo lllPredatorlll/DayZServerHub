@@ -421,28 +421,36 @@
     }
   }
 
-  function initInteractiveMockup() {
-    const tabs = document.querySelectorAll("[data-mock-tab]");
-    const panes = document.querySelectorAll("[data-mock-pane]");
+  function initScreenshotLightbox() {
+    const trigger = document.getElementById("app-screenshot-trigger");
+    const lightbox = document.getElementById("lightbox");
+    const closeBtn = document.getElementById("lightbox-close");
+    if (!trigger || !lightbox) return;
 
-    tabs.forEach((tab) => {
-      tab.addEventListener("click", () => {
-        const target = tab.getAttribute("data-mock-tab");
-        tabs.forEach((t) => t.classList.toggle("active", t === tab));
-        panes.forEach((p) => p.classList.toggle("active", p.getAttribute("data-mock-pane") === target));
-      });
-    });
-
-    const searchInput = document.getElementById("mock-server-search");
-    if (searchInput) {
-      searchInput.addEventListener("input", () => {
-        const q = searchInput.value.trim().toLowerCase();
-        document.querySelectorAll("[data-mock-server-row]").forEach((row) => {
-          const text = row.textContent.toLowerCase();
-          row.style.display = !q || text.includes(q) ? "" : "none";
-        });
-      });
+    function openBox() {
+      lightbox.classList.add("open");
+      lightbox.setAttribute("aria-hidden", "false");
     }
+
+    function closeBox() {
+      lightbox.classList.remove("open");
+      lightbox.setAttribute("aria-hidden", "true");
+    }
+
+    trigger.addEventListener("click", openBox);
+    trigger.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        openBox();
+      }
+    });
+    closeBtn?.addEventListener("click", closeBox);
+    lightbox.addEventListener("click", (e) => {
+      if (e.target === lightbox) closeBox();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && lightbox.classList.contains("open")) closeBox();
+    });
   }
 
   function initOwnerGenerator() {
@@ -483,7 +491,7 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     initEvents();
-    initInteractiveMockup();
+    initScreenshotLightbox();
     initOwnerGenerator();
     applyTranslations();
     fetchLatestRelease();

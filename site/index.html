@@ -149,175 +149,15 @@
           </button>
         </div>
 
-        <!-- Interactive Desktop App Window Mockup -->
-        <div class="app-window" aria-label="DayZServerHub Desktop Preview">
-          <div class="app-titlebar">
-            <div class="app-title-left">
-              <img src="./favicon.svg" alt="" />
-              <span>DayZServerHub</span>
-            </div>
-            <div class="app-title-pills">
-              <span class="app-mini-pill hide-sm" data-i18n="mock_online">ОНЛАЙН: 4 218</span>
-              <span class="app-mini-pill steam">
-                <span class="status-dot"></span>
-                <span data-i18n="mock_steam">СТИМ ПОДКЛЮЧЁН</span>
-              </span>
-            </div>
-            <div class="app-winctrls" aria-hidden="true">
-              <span class="app-winctrl">−</span>
-              <span class="app-winctrl">□</span>
-              <span class="app-winctrl">×</span>
-            </div>
-          </div>
-
-          <div class="app-tabs" role="tablist">
-            <button type="button" class="app-tab active" data-mock-tab="servers" data-i18n="mock_tab_servers">Серверы</button>
-            <button type="button" class="app-tab" data-mock-tab="mods" data-i18n="mock_tab_mods">Моды</button>
-            <button type="button" class="app-tab" data-mock-tab="discord" data-i18n="mock_tab_discord">Discord</button>
-          </div>
-
-          <div class="app-content">
-            <!-- Pane 1: Servers -->
-            <div class="mock-pane active" data-mock-pane="servers">
-              <div class="mock-toolbar">
-                <input
-                  id="mock-server-search"
-                  type="text"
-                  class="mock-search"
-                  data-i18n-placeholder="mock_search_ph"
-                  placeholder="Поиск сервера или карты..."
-                />
-                <span class="pill pill-green" style="font-size:10px;padding:4px 8px;">A2S LIVE</span>
-              </div>
-
-              <div class="mock-table">
-                <div class="mock-thead">
-                  <span data-i18n="mock_col_server">Сервер</span>
-                  <span data-i18n="mock_col_players">Игроки</span>
-                  <span class="mock-col-ping" data-i18n="mock_col_ping">Пинг</span>
-                  <span style="text-align:right;" data-i18n="mock_col_action">Действие</span>
-                </div>
-
-                <div class="mock-row" data-mock-server-row>
-                  <div class="mock-srv-name">
-                    <span class="mock-srv-title">[RU] Chernarus Survival | Vanilla+ | 1PP</span>
-                    <span class="mock-srv-sub">ChernarusPlus • 14 mods • 14:20</span>
-                  </div>
-                  <span style="color:#edf1f7;font-weight:600;">94 / 100</span>
-                  <span class="mock-ping mock-col-ping">24 ms</span>
-                  <div class="mock-actions">
-                    <span class="mock-badge-sub" data-i18n="mock_sub">ПОДПИСАН</span>
-                    <span class="mock-play-btn" data-i18n="mock_play">ИГРАТЬ</span>
-                  </div>
-                </div>
-
-                <div class="mock-row" data-mock-server-row>
-                  <div class="mock-srv-name">
-                    <span class="mock-srv-title">EU Namalsk Hardcore | Frostline | Organic RP</span>
-                    <span class="mock-srv-sub">Namalsk • 9 mods • 08:45</span>
-                  </div>
-                  <span style="color:#edf1f7;font-weight:600;">60 / 60</span>
-                  <span class="mock-ping mock-col-ping">38 ms</span>
-                  <div class="mock-actions">
-                    <span class="mock-badge-sub" data-i18n="mock_sub">ПОДПИСАН</span>
-                    <span class="mock-play-btn" data-i18n="mock_play">ИГРАТЬ</span>
-                  </div>
-                </div>
-
-                <div class="mock-row" data-mock-server-row>
-                  <div class="mock-srv-name">
-                    <span class="mock-srv-title">DeerIsle Modded PvP | Traders | Helis</span>
-                    <span class="mock-srv-sub">DeerIsle • 28 mods • 11:10</span>
-                  </div>
-                  <span style="color:#edf1f7;font-weight:600;">71 / 80</span>
-                  <span class="mock-ping med mock-col-ping">64 ms</span>
-                  <div class="mock-actions">
-                    <span class="mock-play-btn" data-i18n="mock_play">ИГРАТЬ</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Pane 2: Mods & Unused Cleanup -->
-            <div class="mock-pane" data-mock-pane="mods">
-              <div class="mock-toolbar">
-                <span style="font-size:11px;color:#939dac;" data-i18n="mock_mods_count">
-                  Установлено модов: 120 • Используются: 53 • Лишних: 67
-                </span>
-                <span class="btn btn-danger-outline btn-sm" style="padding:4px 9px;font-size:10px;pointer-events:none;" data-i18n="mock_cleanup_btn">
-                  ОЧИСТИТЬ НЕИСПОЛЬЗУЕМЫЕ
-                </span>
-              </div>
-
-              <div class="mock-table">
-                <div class="mock-thead" style="grid-template-columns:1.8fr 0.7fr 1fr;">
-                  <span data-i18n="mock_mod_col">Мод Steam Workshop</span>
-                  <span data-i18n="mock_mod_size">Размер</span>
-                  <span style="text-align:right;" data-i18n="mock_mod_state">Статус</span>
-                </div>
-                <div class="mock-row" style="grid-template-columns:1.8fr 0.7fr 1fr;">
-                  <div class="mock-srv-name">
-                    <span class="mock-srv-title">@CF (Community Framework)</span>
-                    <span class="mock-srv-sub">ID 1559212036 • Chernarus, Namalsk</span>
-                  </div>
-                  <span style="color:#c6d0df;">4.2 MB</span>
-                  <div class="mock-actions">
-                    <span class="mock-badge-sub" data-i18n="mock_kept">В ПОДПИСКЕ</span>
-                  </div>
-                </div>
-                <div class="mock-row" style="grid-template-columns:1.8fr 0.7fr 1fr;">
-                  <div class="mock-srv-name">
-                    <span class="mock-srv-title">@OldServerPack_2025</span>
-                    <span class="mock-srv-sub">ID 2918442105 • 0 servers</span>
-                  </div>
-                  <span style="color:#c6d0df;">1.84 GB</span>
-                  <div class="mock-actions">
-                    <span class="mock-badge-unused" data-i18n="mock_unused">НЕ ИСПОЛЬЗУЕТСЯ</span>
-                  </div>
-                </div>
-                <div class="mock-row" style="grid-template-columns:1.8fr 0.7fr 1fr;">
-                  <div class="mock-srv-name">
-                    <span class="mock-srv-title">@UnusedHeliPack</span>
-                    <span class="mock-srv-sub">ID 2471982041 • 0 servers</span>
-                  </div>
-                  <span style="color:#c6d0df;">640 MB</span>
-                  <div class="mock-actions">
-                    <span class="mock-badge-unused" data-i18n="mock_unused">НЕ ИСПОЛЬЗУЕТСЯ</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Pane 3: Discord Auto-Discovery -->
-            <div class="mock-pane" data-mock-pane="discord">
-              <div class="recessed-box" style="display:grid;gap:10px;">
-                <div style="font-size:13px;font-weight:700;color:#f2f6fc;" data-i18n="mock_discord_title">
-                  Автоматическое определение Discord сервера
-                </div>
-                <div style="font-size:12px;color:#939dac;" data-i18n="mock_discord_sub">
-                  Лаунчер находит ссылку из Steam Workshop, mod.cpp и названия сервера автоматически.
-                </div>
-                <div class="code-line" style="font-size:12px;">
-                  <span>[DayZServerHub] https://discord.gg/your_server</span>
-                  <span class="pill pill-green" style="font-size:9.5px;padding:2px 7px;">AUTO</span>
-                </div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                  <span class="pill">Steam Workshop</span>
-                  <span class="pill">mod.cpp / meta.cpp</span>
-                  <span class="pill">Server Name</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="app-statusbar">
-            <span data-i18n="mock_status_left">Серверов: 4 218 • Подписок: 3</span>
-            <span class="app-update-inline">
-              <span class="mini-progress"><span></span></span>
-              <span data-i18n="mock_status_right">Обновлено до актуальной версии</span>
-            </span>
-          </div>
-        </div>
+        <!-- Real Desktop App Screenshot -->
+        <figure class="app-screenshot-card" id="app-screenshot-trigger" role="button" tabindex="0" aria-label="Open full-size DayZServerHub screenshot">
+          <img
+            src="./app-preview.png"
+            alt="DayZServerHub — интерфейс лаунчера DayZ Standalone"
+            class="app-screenshot-img"
+            loading="eager"
+          />
+        </figure>
       </div>
     </section>
 
@@ -623,6 +463,11 @@
       </div>
     </div>
   </footer>
+
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-hidden="true">
+    <button type="button" id="lightbox-close" class="lightbox-close" aria-label="Close">×</button>
+    <img src="./app-preview.png" alt="DayZServerHub" class="lightbox-img" />
+  </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
