@@ -2,6 +2,8 @@
 
 Modern standalone **DayZ Standalone** server browser and native **Steam Workshop** mod launcher for Windows, developed by **MoDiE** (**MoDiE Software**).
 
+**Website:** https://dayzserverhub.modiesoftware.workers.dev/
+
 ## Features
 
 - **Native Steamworks SDK (`ISteamUGC`, AppID `221100`)** — install, update, and unsubscribe from Steam Workshop mods directly inside the launcher with real-time download progress, plus seamless Steam session handoff when launching DayZ and automatic reconnection on exit.
