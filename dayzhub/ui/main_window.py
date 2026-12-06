@@ -27,7 +27,11 @@ from dayzhub.config import detect_local_dayz_version, load_settings, save_settin
 from dayzhub.i18n import Translator
 from dayzhub.models import FilterState, LauncherSettings, ModInfo, ServerInfo
 from dayzhub.services.a2s import A2SResult
-from dayzhub.services.game_launcher import is_dayz_process_running, launch_dayz
+from dayzhub.services.game_launcher import (
+    is_dayz_process_running,
+    launch_dayz,
+    resolve_dayz_executable,
+)
 from dayzhub.services.mod_manager import scan_installed_mods
 from dayzhub.services.server_fetcher import (
     ServerFetchWorker,
@@ -46,7 +50,7 @@ from dayzhub.services.updater import (
 )
 from dayzhub.ui.about_view import AboutView
 from dayzhub.ui.connected_tabs import ConnectedTabBar
-from dayzhub.ui.dialogs import AddServerDialog, ModernMessageDialog
+from dayzhub.ui.dialogs import AddServerDialog, ModernMessageDialog, PreLaunchModCheckDialog
 from dayzhub.ui.filter_panel import FilterPanel
 from dayzhub.ui.mods_view import ModsView
 from dayzhub.ui.server_manage_view import ServerManageView
@@ -922,6 +926,48 @@ class MainWindow(QMainWindow):
         self.stack.setCurrentIndex(4)
 
     def _launch_server(self, srv: ServerInfo) -> None:
+        if resolve_dayz_executable(self._settings) is None:
+            ModernMessageDialog.show_info(
+                self,
+                self._tr.tr("dlg_launch_error_title"),
+                self._tr.tr("dlg_launch_no_path"),
+                self._tr,
+                self._settings,
+            )
+            self._switch_tab("settings")
+            return
+
+        needs_mod_check = bool(
+            srv.modded or srv.mod_ids or srv.mods or srv.id.startswith("direct-")
+        )
+        if needs_mod_check:
+            if not self._steam.is_connected:
+                self._connect_steam_client()
+            is_first_launch = srv.address not in self._settings.played_on
+            dlg = PreLaunchModCheckDialog(
+                server=srv,
+                installed_mods=self._installed_mods,
+                steam=self._steam,
+                tr=self._tr,
+                rescan_mods_fn=self._scan_mods_and_return,
+                settings=self._settings,
+                is_first_launch=is_first_launch,
+                parent=self,
+            )
+            res = dlg.exec()
+            if dlg.server_updated and not srv.id.startswith("direct-"):
+                self.server_model.upsert_server(srv)
+                if sync_subscriptions_with_live_servers(self._settings, [srv]):
+                    save_settings(self._settings)
+                self._sync_proxy_context()
+            if dlg.mods_modified:
+                self._scan_mods()
+            if res != PreLaunchModCheckDialog.DialogCode.Accepted or not dlg.should_launch:
+                return
+
+        self._launch_dayz_now(srv)
+
+    def _launch_dayz_now(self, srv: ServerInfo) -> None:
         # Cleanly release SteamAPI(221100) before launching DayZ_BE.exe so Steam has zero session conflict
         was_steam = self._steam.is_connected
         if was_steam:

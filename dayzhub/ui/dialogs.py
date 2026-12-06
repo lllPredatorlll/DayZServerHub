@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QProgressBar,
     QPushButton,
     QScrollArea,
     QSpinBox,
@@ -36,7 +37,10 @@ from dayzhub.i18n import Translator
 from dayzhub.models import LauncherSettings, ModInfo, ServerInfo
 from dayzhub.services.a2s import A2SResult
 from dayzhub.services.mod_manager import (
+    ModReadinessEntry,
     ModUpdateCheckWorker,
+    ServerModsCheckResult,
+    evaluate_server_mods_readiness,
     index_mods_by_id_and_name,
     open_workshop_item,
 )
@@ -1695,5 +1699,703 @@ class CleanupUnusedModsDialog(ModernDialog):
             for item, entry in self._unused_items
             if item.checkState() == Qt.CheckState.Checked
         ]
+
+
+class PreLaunchModCheckDialog(ModernDialog):
+    """Pre-launch dialog that verifies all server mods are installed & up to date before launching DayZ.
+
+    - Auto-launches seamlessly when all mods are installed and up to date.
+    - Displays missing / outdated mods with estimated size and downloads/updates them natively via Steamworks.
+    - Rescans disk and auto-launches DayZ as soon as downloads complete.
+    """
+
+    _STATUS_SORT_ORDER = {
+        "downloading": 0,
+        "missing": 1,
+        "outdated": 2,
+        "unknown_id": 3,
+        "ok": 4,
+    }
+
+    def __init__(
+        self,
+        server: ServerInfo,
+        installed_mods: List[ModInfo],
+        steam: Optional[SteamWorkshopClient],
+        tr: Translator,
+        rescan_mods_fn: Optional[Callable[[], List[ModInfo]]] = None,
+        settings: Optional[LauncherSettings] = None,
+        is_first_launch: bool = False,
+        auto_launch_delay_ms: int = 350,
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(
+            title=tr.tr("dlg_prelaunch_title"),
+            settings=settings,
+            geometry_key="prelaunch_mod_check",
+            default_size=(740, 460),
+            min_size=(620, 360),
+            resizable=True,
+            parent=parent,
+        )
+        self._server = server
+        self._installed_mods: List[ModInfo] = list(installed_mods)
+        self._steam = steam
+        self._tr = tr
+        self._rescan_mods_fn = rescan_mods_fn
+        self._is_first_launch = is_first_launch
+        self._auto_launch_delay_ms = max(0, int(auto_launch_delay_ms))
+
+        self.should_launch: bool = False
+        self.server_updated: bool = False
+        self.mods_modified: bool = False
+
+        self._a2s_worker: Optional[SingleServerA2SWorker] = None
+        self._check_worker: Optional[ModUpdateCheckWorker] = None
+        self._check_result: Optional[ServerModsCheckResult] = None
+        self._row_by_wid: Dict[str, dict] = {}
+        self._active_wids: List[str] = []
+        self._finished_ok: set[str] = set()
+        self._finished_failed: set[str] = set()
+        self._mod_progress: Dict[str, Tuple[int, int]] = {}
+        self._cleaned_up: bool = False
+        self._auto_launch_timer = QTimer(self)
+        self._auto_launch_timer.setSingleShot(True)
+        self._auto_launch_timer.timeout.connect(self._accept_for_launch)
+
+        # Header row: server title + optional "First launch" badge
+        hdr_row = QHBoxLayout()
+        hdr_row.setSpacing(10)
+
+        self.lbl_server = QLabel(self.body_widget)
+        self.lbl_server.setStyleSheet(
+            "color: #EDF1F7; font-size: 14px; font-weight: 700; background: transparent;"
+        )
+        self.lbl_server.setMinimumWidth(120)
+        self.lbl_server.setText(server.name or server.address)
+        self.lbl_server.setToolTip(f"{server.name}\n{server.address}")
+        hdr_row.addWidget(self.lbl_server, 1)
+
+        if is_first_launch:
+            self.lbl_first_badge = QLabel(tr.tr("dlg_prelaunch_first_badge"), self.body_widget)
+            self.lbl_first_badge.setStyleSheet(
+                "background-color: #162231; border: 1px solid #2B4566; border-radius: 9px;"
+                "padding: 2px 9px; color: #8AC0FA; font-size: 11px; font-weight: 600;"
+            )
+            hdr_row.addWidget(self.lbl_first_badge, 0, Qt.AlignmentFlag.AlignRight)
+
+        self.body_layout.addLayout(hdr_row)
+
+        # Status line
+        self.lbl_status = QLabel("", self.body_widget)
+        self.lbl_status.setWordWrap(True)
+        self.lbl_status.setStyleSheet("color: #BAC4D4; font-size: 12.5px;")
+        self.body_layout.addWidget(self.lbl_status)
+
+        # Overall progress bar
+        self.progress_bar = QProgressBar(self.body_widget)
+        self.progress_bar.setObjectName("UpdateProgressBar")
+        self.progress_bar.setTextVisible(False)
+        self.progress_bar.setRange(0, 0)
+        self.body_layout.addWidget(self.progress_bar)
+
+        # Warning banner (Steam offline / API failure / missing Workshop IDs / download error)
+        self.lbl_warn = QLabel("", self.body_widget)
+        self.lbl_warn.setWordWrap(True)
+        self.lbl_warn.setStyleSheet(
+            "background-color: #221B10; border: 1px solid #594422; border-radius: 7px;"
+            "padding: 8px 10px; color: #ECC47B; font-size: 11.5px;"
+        )
+        self.lbl_warn.setVisible(False)
+        self.body_layout.addWidget(self.lbl_warn)
+
+        # Mod list table
+        self.mods_table = QTableWidget(0, 2, self.body_widget)
+        self.mods_table.setHorizontalHeaderLabels(
+            [tr.tr("mods_col_name"), tr.tr("mods_col_status")]
+        )
+        self.mods_table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self.mods_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.mods_table.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.mods_table.setWordWrap(False)
+        self.mods_table.setTextElideMode(Qt.TextElideMode.ElideRight)
+        self.mods_table.verticalHeader().setVisible(False)
+        self.mods_table.verticalHeader().setDefaultSectionSize(34)
+        self.mods_table.setAlternatingRowColors(False)
+        self.mods_table.setShowGrid(False)
+        header = self.mods_table.horizontalHeader()
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        header.setMinimumSectionSize(150)
+        self.body_layout.addWidget(self.mods_table, 1)
+
+        # Action buttons row
+        btn_row = QHBoxLayout()
+        btn_row.setSpacing(8)
+
+        self.btn_cancel = QPushButton(tr.tr("dlg_cancel"), self.body_widget)
+        self.btn_cancel.setProperty("class", "FlatOutlineBtn")
+        self.btn_cancel.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_cancel.clicked.connect(self.reject)
+        btn_row.addWidget(self.btn_cancel)
+
+        self.btn_recheck = QPushButton(tr.tr("dlg_prelaunch_btn_recheck"), self.body_widget)
+        self.btn_recheck.setProperty("class", "FlatOutlineBtn")
+        self.btn_recheck.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_recheck.clicked.connect(self._begin_check)
+        self.btn_recheck.setVisible(False)
+        btn_row.addWidget(self.btn_recheck)
+
+        btn_row.addStretch(1)
+
+        self.btn_launch_anyway = QPushButton(
+            tr.tr("dlg_prelaunch_btn_launch_anyway"), self.body_widget
+        )
+        self.btn_launch_anyway.setProperty("class", "FlatOutlineBtn")
+        self.btn_launch_anyway.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_launch_anyway.clicked.connect(self._accept_for_launch)
+        self.btn_launch_anyway.setVisible(False)
+        btn_row.addWidget(self.btn_launch_anyway)
+
+        self.btn_download = QPushButton("", self.body_widget)
+        self.btn_download.setProperty("class", "CrimsonBtn")
+        self.btn_download.setIcon(svg_icon("play", 13))
+        self.btn_download.setIconSize(QSize(13, 13))
+        self.btn_download.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_download.clicked.connect(self._on_download_clicked)
+        self.btn_download.setVisible(False)
+        btn_row.addWidget(self.btn_download)
+
+        self.body_layout.addLayout(btn_row)
+
+        if self._steam is not None:
+            self._steam.download_progress.connect(self._on_steam_download_progress)
+            self._steam.mod_finished.connect(self._on_steam_mod_finished)
+
+        QTimer.singleShot(0, self._begin_check)
+
+    @property
+    def latest_installed_mods(self) -> List[ModInfo]:
+        return list(self._installed_mods)
+
+    def _set_progress_state(self, state: str) -> None:
+        if self.progress_bar.property("state") != state:
+            self.progress_bar.setProperty("state", state)
+            self.progress_bar.style().unpolish(self.progress_bar)
+            self.progress_bar.style().polish(self.progress_bar)
+
+    def _show_warn(self, text: str) -> None:
+        self.lbl_warn.setText(text)
+        self.lbl_warn.setVisible(bool(text))
+
+    def _stop_workers(self) -> None:
+        if self._a2s_worker is not None and self._a2s_worker.isRunning():
+            try:
+                self._a2s_worker.result_ready.disconnect()
+            except Exception:
+                pass
+            self._a2s_worker.setParent(None)
+            self._a2s_worker.finished.connect(self._a2s_worker.deleteLater)
+        self._a2s_worker = None
+
+        if self._check_worker is not None and self._check_worker.isRunning():
+            try:
+                self._check_worker.checked.disconnect()
+                self._check_worker.failed.disconnect()
+            except Exception:
+                pass
+            self._check_worker.setParent(None)
+            self._check_worker.finished.connect(self._check_worker.deleteLater)
+        self._check_worker = None
+
+    def _cleanup(self) -> None:
+        if self._cleaned_up:
+            return
+        self._cleaned_up = True
+        self._auto_launch_timer.stop()
+        self._stop_workers()
+        if self._steam is not None:
+            try:
+                self._steam.download_progress.disconnect(self._on_steam_download_progress)
+            except Exception:
+                pass
+            try:
+                self._steam.mod_finished.disconnect(self._on_steam_mod_finished)
+            except Exception:
+                pass
+
+    def done(self, result: int) -> None:
+        self._cleanup()
+        super().done(result)
+
+    def _accept_for_launch(self) -> None:
+        if self._cleaned_up:
+            return
+        self.should_launch = True
+        self.accept()
+
+    def _begin_check(self) -> None:
+        if self._cleaned_up:
+            return
+        self._auto_launch_timer.stop()
+        self._stop_workers()
+        self._active_wids.clear()
+        self._finished_ok.clear()
+        self._finished_failed.clear()
+        self._mod_progress.clear()
+
+        self._show_warn("")
+        self._set_progress_state("")
+        self.progress_bar.setRange(0, 0)
+        self.btn_download.setVisible(False)
+        self.btn_recheck.setVisible(False)
+        self.btn_launch_anyway.setVisible(False)
+
+        if self._rescan_mods_fn is not None:
+            self._installed_mods = list(self._rescan_mods_fn())
+
+        needs_a2s = (
+            (self._server.modded and not self._server.mod_ids and not self._server.mods)
+            or self._server.id.startswith("direct-")
+        )
+        if needs_a2s:
+            self.lbl_status.setStyleSheet("color: #BAC4D4; font-size: 12.5px;")
+            self.lbl_status.setText(self._tr.tr("dlg_prelaunch_probing_a2s"))
+            self.mods_table.setRowCount(0)
+            self._a2s_worker = SingleServerA2SWorker(
+                self._server.ip, self._server.port, self._server.query_port, self
+            )
+            self._a2s_worker.result_ready.connect(self._on_a2s_ready)
+            self._a2s_worker.start()
+            return
+
+        self._start_mod_check()
+
+    def _on_a2s_ready(self, res: Optional[A2SResult], detected_qp: int) -> None:
+        self._a2s_worker = None
+        if self._cleaned_up:
+            return
+        if res is None:
+            self.progress_bar.setRange(0, 100)
+            self.progress_bar.setValue(0)
+            self._show_warn(self._tr.tr("dlg_prelaunch_a2s_warn"))
+            self.lbl_status.setStyleSheet("color: #ECC47B; font-size: 12.5px;")
+            self.lbl_status.setText(self._tr.tr("dlg_prelaunch_a2s_warn"))
+            self.btn_recheck.setVisible(True)
+            self.btn_launch_anyway.setVisible(True)
+            return
+
+        self._server.query_port = detected_qp
+        self._server.ping = res.ping_ms
+        self._server.online = True
+        if res.name and (not self._server.name or self._server.id.startswith("direct-")):
+            self._server.name = res.name
+            self.lbl_server.setText(self._server.name)
+            self.lbl_server.setToolTip(f"{self._server.name}\n{self._server.address}")
+        if res.max_players > 0:
+            self._server.players = res.players
+            self._server.max_players = res.max_players
+        if res.version:
+            self._server.version = res.version
+        if res.time_str:
+            self._server.time = res.time_str
+        self._server.third_person = res.third_person
+        self._server.password = res.password
+        if res.mods:
+            self._server.mods = [m[0] for m in res.mods]
+            self._server.mod_ids = [m[1] for m in res.mods]
+            self._server.modded = True
+        else:
+            self._server.modded = False
+        self.server_updated = True
+        self._start_mod_check()
+
+    def _collect_server_wids(self) -> List[str]:
+        by_id, by_name = index_mods_by_id_and_name(self._installed_mods)
+        mods = self._server.mods or []
+        mod_ids = self._server.mod_ids or []
+        count = max(len(mods), len(mod_ids))
+        seen = set()
+        wids: List[str] = []
+        for i in range(count):
+            wid = str(mod_ids[i]).strip() if i < len(mod_ids) and mod_ids[i] else ""
+            if not wid.isdigit():
+                name = mods[i].strip() if i < len(mods) and mods[i] else ""
+                m = by_name.get(name.lower()) if name else None
+                wid = m.workshop_id if (m is not None and m.workshop_id.isdigit()) else ""
+            if wid.isdigit() and wid not in seen:
+                seen.add(wid)
+                wids.append(wid)
+        return wids
+
+    def _start_mod_check(self) -> None:
+        total = max(len(self._server.mods), len(self._server.mod_ids))
+        if total == 0:
+            self._set_progress_state("ok")
+            self.progress_bar.setRange(0, 100)
+            self.progress_bar.setValue(100)
+            self.lbl_status.setStyleSheet("color: #6CC79E; font-size: 12.5px; font-weight: 600;")
+            self.lbl_status.setText(self._tr.tr("dlg_prelaunch_vanilla_ready"))
+            self._auto_launch_timer.start(self._auto_launch_delay_ms)
+            return
+
+        # Pre-populate table while Steam Workshop check runs
+        prelim = evaluate_server_mods_readiness(
+            self._server,
+            self._installed_mods,
+            workshop_details=None,
+            steam_states=self._read_steam_states(),
+        )
+        self._populate_table(prelim.entries, checking=True)
+
+        self.lbl_status.setStyleSheet("color: #BAC4D4; font-size: 12.5px;")
+        self.lbl_status.setText(self._tr.tr("dlg_prelaunch_checking", count=len(prelim.entries)))
+        self.progress_bar.setRange(0, 0)
+
+        wids = self._collect_server_wids()
+        if not wids:
+            self._on_updates_checked({})
+            return
+
+        self._check_worker = ModUpdateCheckWorker(wids, self)
+        self._check_worker.checked.connect(self._on_updates_checked)
+        self._check_worker.failed.connect(self._on_updates_failed)
+        self._check_worker.start()
+
+    def _read_steam_states(self) -> Dict[str, int]:
+        states: Dict[str, int] = {}
+        if self._steam is None or not self._steam.is_connected:
+            return states
+        for wid in self._collect_server_wids():
+            states[wid] = self._steam.get_item_state(wid)
+        return states
+
+    def _on_updates_checked(self, details: Dict[str, dict]) -> None:
+        self._check_worker = None
+        if self._cleaned_up:
+            return
+        self._apply_evaluation(details, api_error="")
+
+    def _on_updates_failed(self, err: str) -> None:
+        self._check_worker = None
+        if self._cleaned_up:
+            return
+        self._apply_evaluation({}, api_error=err or "Network error")
+
+    def _apply_evaluation(self, details: Dict[str, dict], api_error: str) -> None:
+        result = evaluate_server_mods_readiness(
+            self._server,
+            self._installed_mods,
+            workshop_details=details,
+            steam_states=self._read_steam_states(),
+            api_error=api_error,
+        )
+        self._check_result = result
+        self._populate_table(result.entries, checking=False)
+
+        total = len(result.entries)
+        ok_cnt = len(result.ok_entries)
+        missing_cnt = len(result.missing_entries)
+        outdated_cnt = len(result.outdated_entries)
+        downloading_cnt = len(result.downloading_entries)
+        unresolved_cnt = len(result.unresolved_entries)
+
+        if result.is_ready and not api_error:
+            self._set_progress_state("ok")
+            self.progress_bar.setRange(0, 100)
+            self.progress_bar.setValue(100)
+            self.lbl_status.setStyleSheet("color: #6CC79E; font-size: 12.5px; font-weight: 600;")
+            self.lbl_status.setText(self._tr.tr("dlg_prelaunch_all_ready", count=total))
+            self._auto_launch_timer.start(self._auto_launch_delay_ms)
+            return
+
+        # Warning messages if any
+        warnings: List[str] = []
+        if api_error:
+            warnings.append(self._tr.tr("dlg_prelaunch_api_warn", error=api_error))
+        if unresolved_cnt > 0:
+            warnings.append(self._tr.tr("dlg_prelaunch_unknown_id_warn", count=unresolved_cnt))
+        self._show_warn("\n".join(warnings))
+
+        # If all non-ok mods are already actively downloading in Steam, track them automatically!
+        if downloading_cnt > 0 and missing_cnt == 0 and outdated_cnt == 0:
+            self._active_wids = [
+                e.workshop_id for e in result.downloading_entries if e.workshop_id.isdigit()
+            ]
+            self._finished_ok.clear()
+            self._finished_failed.clear()
+            self._mod_progress = {wid: (0, 0) for wid in self._active_wids}
+            self.progress_bar.setRange(0, 100)
+            self._refresh_download_progress_ui()
+            self.btn_launch_anyway.setVisible(True)
+            return
+
+        self.progress_bar.setRange(0, 100)
+        self.progress_bar.setValue(int((ok_cnt * 100) // max(1, total)))
+
+        actionable = result.actionable_wids
+        if actionable:
+            est_bytes = result.pending_download_bytes
+            if est_bytes > 0:
+                summary = self._tr.tr(
+                    "dlg_prelaunch_summary_need_size",
+                    missing=missing_cnt,
+                    outdated=outdated_cnt,
+                    size=format_size_bytes(est_bytes),
+                    ok=ok_cnt,
+                    total=total,
+                )
+            else:
+                summary = self._tr.tr(
+                    "dlg_prelaunch_summary_need",
+                    missing=missing_cnt,
+                    outdated=outdated_cnt,
+                    ok=ok_cnt,
+                    total=total,
+                )
+            self.lbl_status.setStyleSheet("color: #E8C078; font-size: 12.5px; font-weight: 600;")
+            self.lbl_status.setText(summary)
+            self.btn_download.setText(
+                self._tr.tr("dlg_prelaunch_btn_download", count=len(actionable))
+            )
+            self.btn_download.setEnabled(True)
+            self.btn_download.setVisible(True)
+        else:
+            # All local mods exist, but API check failed or unresolved name-only mods exist
+            self.lbl_status.setStyleSheet("color: #E8C078; font-size: 12.5px; font-weight: 600;")
+            self.lbl_status.setText(
+                self._tr.tr(
+                    "dlg_prelaunch_summary_need",
+                    missing=missing_cnt + unresolved_cnt,
+                    outdated=outdated_cnt,
+                    ok=ok_cnt,
+                    total=total,
+                )
+            )
+            self.btn_download.setVisible(False)
+
+        self.btn_recheck.setVisible(True)
+        self.btn_launch_anyway.setVisible(True)
+
+    def _populate_table(self, entries: List[ModReadinessEntry], checking: bool) -> None:
+        self._row_by_wid.clear()
+        sorted_entries = sorted(
+            entries,
+            key=lambda e: (self._STATUS_SORT_ORDER.get(e.status, 9), e.name.lower()),
+        )
+        self.mods_table.setRowCount(len(sorted_entries))
+
+        for row_idx, entry in enumerate(sorted_entries):
+            title = f"{entry.name}  [{entry.workshop_id}]" if entry.workshop_id else entry.name
+            name_item = QTableWidgetItem(title)
+            name_item.setToolTip(title)
+            self.mods_table.setItem(row_idx, 0, name_item)
+
+            if checking:
+                status_txt = self._tr.tr("mod_checking")
+                status_color = QColor("#A6B2C5")
+            elif entry.status == "ok":
+                status_txt = self._tr.tr("mod_up_to_date")
+                status_color = QColor("#6CC79E")
+            elif entry.status == "missing":
+                size_part = (
+                    f" ({format_size_bytes(entry.remote_file_size)})"
+                    if entry.remote_file_size > 0
+                    else ""
+                )
+                status_txt = f"{self._tr.tr('mod_missing')}{size_part}"
+                status_color = QColor("#D4B062")
+            elif entry.status == "outdated":
+                if entry.remote_time_updated > 0:
+                    date_str = datetime.fromtimestamp(entry.remote_time_updated).strftime("%d.%m.%Y")
+                    status_txt = self._tr.tr("mod_update_avail", date=date_str)
+                else:
+                    status_txt = self._tr.tr("mod_needs_update_steam")
+                status_color = QColor("#F0A47B")
+            elif entry.status == "downloading":
+                dl, tot = (
+                    self._steam.get_item_download_info(entry.workshop_id)
+                    if (self._steam and entry.workshop_id)
+                    else (0, 0)
+                )
+                status_txt = self._format_dl_text(entry.steam_state, dl, tot)
+                status_color = QColor("#8EC0F6")
+            else:
+                status_txt = self._tr.tr("dlg_prelaunch_mod_unknown_id")
+                status_color = QColor("#E88292")
+
+            status_item = QTableWidgetItem(status_txt)
+            status_item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            status_item.setForeground(status_color)
+            self.mods_table.setItem(row_idx, 1, status_item)
+
+            if entry.workshop_id:
+                self._row_by_wid[entry.workshop_id] = {
+                    "entry": entry,
+                    "status_item": status_item,
+                }
+
+    def _format_dl_text(self, state: int, dl_bytes: int, total_bytes: int) -> str:
+        if state & STATE_DOWNLOADING:
+            if total_bytes > 0:
+                pct = min(100, int((dl_bytes * 100) // total_bytes))
+                return self._tr.tr(
+                    "mod_downloading_pct",
+                    pct=pct,
+                    dl=format_bytes_short(dl_bytes),
+                    tot=format_bytes_short(total_bytes),
+                )
+            return self._tr.tr("mod_downloading")
+        if state & STATE_DOWNLOAD_PENDING:
+            return self._tr.tr("mod_queued")
+        return self._tr.tr("mod_subscribing")
+
+    def _on_download_clicked(self) -> None:
+        if self._check_result is None:
+            return
+        wids = (
+            list(self._finished_failed)
+            if self._finished_failed
+            else self._check_result.actionable_wids
+        )
+        if not wids:
+            return
+
+        dayz_path = self._settings.dayz_path if self._settings else ""
+        if self._steam is None or not self._steam.ensure_connected(dayz_path):
+            self._show_warn(self._tr.tr("dlg_prelaunch_steam_warn"))
+            return
+
+        self._show_warn("")
+        started = self._steam.subscribe_and_download(wids, high_priority=True)
+        if not started:
+            self._show_warn(self._tr.tr("dlg_prelaunch_steam_warn"))
+            return
+
+        self._active_wids = list(started)
+        self._finished_ok.clear()
+        self._finished_failed.clear()
+        self._mod_progress = {wid: (0, 0) for wid in started}
+
+        self.btn_download.setEnabled(False)
+        self.btn_recheck.setEnabled(False)
+        self._set_progress_state("")
+        self.progress_bar.setRange(0, 100)
+
+        for wid in started:
+            row = self._row_by_wid.get(wid)
+            if row is not None:
+                row["status_item"].setText(self._tr.tr("mod_subscribing"))
+                row["status_item"].setForeground(QColor("#8EC0F6"))
+
+        self._refresh_download_progress_ui()
+
+    def _refresh_download_progress_ui(self) -> None:
+        total = len(self._active_wids)
+        if total == 0:
+            return
+        done = len(self._finished_ok)
+        fraction_sum = float(done)
+        for wid in self._active_wids:
+            if wid in self._finished_ok or wid in self._finished_failed:
+                continue
+            dl, tot = self._mod_progress.get(wid, (0, 0))
+            if tot > 0:
+                fraction_sum += min(1.0, max(0.0, float(dl) / float(tot)))
+
+        pct = min(99 if done < total else 100, int((fraction_sum * 100.0) / float(total)))
+        self.progress_bar.setValue(pct)
+        self.lbl_status.setStyleSheet("color: #9DC4F5; font-size: 12.5px; font-weight: 600;")
+        self.lbl_status.setText(
+            self._tr.tr("dlg_prelaunch_downloading", done=done, total=total)
+        )
+
+    def _on_steam_download_progress(
+        self, wid: str, state: int, dl_bytes: int, total_bytes: int
+    ) -> None:
+        if self._cleaned_up or wid not in self._active_wids:
+            return
+        self._mod_progress[wid] = (dl_bytes, total_bytes)
+        row = self._row_by_wid.get(wid)
+        if row is not None:
+            row["status_item"].setText(self._format_dl_text(state, dl_bytes, total_bytes))
+            row["status_item"].setForeground(QColor("#8EC0F6"))
+        self._refresh_download_progress_ui()
+
+    def _on_steam_mod_finished(self, wid: str, ok: bool) -> None:
+        if self._cleaned_up or wid not in self._active_wids:
+            return
+        row = self._row_by_wid.get(wid)
+        if ok:
+            self._finished_ok.add(wid)
+            self._finished_failed.discard(wid)
+            self.mods_modified = True
+            if row is not None:
+                row["status_item"].setText(self._tr.tr("dlg_prelaunch_mod_ready"))
+                row["status_item"].setForeground(QColor("#6CC79E"))
+        else:
+            self._finished_failed.add(wid)
+            if row is not None:
+                row["status_item"].setText(self._tr.tr("dlg_prelaunch_mod_failed"))
+                row["status_item"].setForeground(QColor("#FF6B81"))
+
+        self._refresh_download_progress_ui()
+
+        if len(self._finished_ok) + len(self._finished_failed) >= len(self._active_wids):
+            if self._finished_failed:
+                self._show_warn(
+                    self._tr.tr("dlg_prelaunch_dl_error", failed=len(self._finished_failed))
+                )
+                self.lbl_status.setStyleSheet("color: #FF6B81; font-size: 12.5px; font-weight: 600;")
+                self.lbl_status.setText(
+                    self._tr.tr("dlg_prelaunch_dl_error", failed=len(self._finished_failed))
+                )
+                self.btn_download.setText(
+                    self._tr.tr("dlg_prelaunch_btn_download", count=len(self._finished_failed))
+                )
+                self.btn_download.setEnabled(True)
+                self.btn_download.setVisible(True)
+                self.btn_recheck.setEnabled(True)
+                self.btn_recheck.setVisible(True)
+                self.btn_launch_anyway.setVisible(True)
+            else:
+                self._finalize_after_downloads(attempt=0)
+
+    def _finalize_after_downloads(self, attempt: int = 0) -> None:
+        if self._cleaned_up:
+            return
+        self.lbl_status.setStyleSheet("color: #9DC4F5; font-size: 12.5px;")
+        self.lbl_status.setText(self._tr.tr("dlg_prelaunch_finalizing"))
+
+        if self._rescan_mods_fn is not None:
+            self._installed_mods = list(self._rescan_mods_fn())
+
+        # Give Steam up to ~1.6s if it is still flushing a freshly downloaded mod to disk
+        by_id, _by_name = index_mods_by_id_and_name(self._installed_mods)
+        missing_on_disk = [wid for wid in self._active_wids if wid not in by_id]
+        if missing_on_disk and attempt < 2 and self._rescan_mods_fn is not None:
+            QTimer.singleShot(800, lambda a=attempt + 1: self._finalize_after_downloads(a))
+            return
+
+        unresolved = (
+            self._check_result.unresolved_entries if self._check_result is not None else []
+        )
+        if unresolved:
+            self._show_warn(
+                self._tr.tr("dlg_prelaunch_unknown_id_warn", count=len(unresolved))
+            )
+            self.btn_recheck.setEnabled(True)
+            self.btn_recheck.setVisible(True)
+            self.btn_launch_anyway.setVisible(True)
+            return
+
+        total = len(self._check_result.entries) if self._check_result else len(self._active_wids)
+        self._set_progress_state("ok")
+        self.progress_bar.setRange(0, 100)
+        self.progress_bar.setValue(100)
+        self.lbl_status.setStyleSheet("color: #6CC79E; font-size: 12.5px; font-weight: 600;")
+        self.lbl_status.setText(self._tr.tr("dlg_prelaunch_all_ready", count=total))
+        self._auto_launch_timer.start(self._auto_launch_delay_ms)
+
 
 

@@ -8,6 +8,7 @@ import shutil
 import stat
 import subprocess
 import webbrowser
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -16,7 +17,13 @@ from PySide6.QtCore import QThread, Signal
 
 from dayzhub import DAYZ_APP_ID
 from dayzhub.config import detect_workshop_dir
-from dayzhub.models import ModInfo
+from dayzhub.models import ModInfo, ServerInfo
+from dayzhub.services.steam_workshop import (
+    STATE_DOWNLOADING,
+    STATE_DOWNLOAD_PENDING,
+    STATE_INSTALLED,
+    STATE_NEEDS_UPDATE,
+)
 
 STEAM_WORKSHOP_DETAILS_API = (
     "https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/"
@@ -317,4 +324,154 @@ def delete_mod_from_disk(mod_path: str, dayz_path: str = "") -> Tuple[bool, str]
             return False, str(exc)
     except OSError as exc:
         return False, str(exc)
+
+
+@dataclass
+class ModReadinessEntry:
+    """Pre-launch readiness state of a single mod required by a server."""
+
+    name: str
+    workshop_id: str
+    status: str  # "ok" | "missing" | "outdated" | "downloading" | "unknown_id"
+    installed_mod: Optional[ModInfo] = None
+    remote_time_updated: int = 0
+    remote_file_size: int = 0
+    steam_state: int = 0
+
+
+@dataclass
+class ServerModsCheckResult:
+    """Aggregated pre-launch readiness check result for all mods of a server."""
+
+    entries: List[ModReadinessEntry] = field(default_factory=list)
+    api_error: str = ""
+
+    @property
+    def missing_entries(self) -> List[ModReadinessEntry]:
+        return [e for e in self.entries if e.status == "missing"]
+
+    @property
+    def outdated_entries(self) -> List[ModReadinessEntry]:
+        return [e for e in self.entries if e.status == "outdated"]
+
+    @property
+    def downloading_entries(self) -> List[ModReadinessEntry]:
+        return [e for e in self.entries if e.status == "downloading"]
+
+    @property
+    def unresolved_entries(self) -> List[ModReadinessEntry]:
+        return [e for e in self.entries if e.status == "unknown_id"]
+
+    @property
+    def ok_entries(self) -> List[ModReadinessEntry]:
+        return [e for e in self.entries if e.status == "ok"]
+
+    @property
+    def actionable_wids(self) -> List[str]:
+        seen = set()
+        result: List[str] = []
+        for e in self.entries:
+            if e.status in ("missing", "outdated", "downloading") and e.workshop_id.isdigit():
+                if e.workshop_id not in seen:
+                    seen.add(e.workshop_id)
+                    result.append(e.workshop_id)
+        return result
+
+    @property
+    def pending_download_bytes(self) -> int:
+        return sum(
+            e.remote_file_size
+            for e in self.entries
+            if e.status in ("missing", "outdated") and e.remote_file_size > 0
+        )
+
+    @property
+    def is_ready(self) -> bool:
+        return (
+            not self.missing_entries
+            and not self.outdated_entries
+            and not self.downloading_entries
+            and not self.unresolved_entries
+        )
+
+
+def evaluate_server_mods_readiness(
+    server: ServerInfo,
+    installed_mods: List[ModInfo],
+    workshop_details: Optional[Dict[str, dict]] = None,
+    steam_states: Optional[Dict[str, int]] = None,
+    api_error: str = "",
+) -> ServerModsCheckResult:
+    """Evaluate whether all mods required by `server` are installed locally and up to date."""
+    by_id, by_name = index_mods_by_id_and_name(installed_mods)
+    details = workshop_details or {}
+    states = steam_states or {}
+
+    mods = server.mods or []
+    mod_ids = server.mod_ids or []
+    count = max(len(mods), len(mod_ids))
+
+    entries: List[ModReadinessEntry] = []
+    seen_keys = set()
+
+    for i in range(count):
+        raw_name = mods[i].strip() if i < len(mods) and mods[i] else ""
+        wid = str(mod_ids[i]).strip() if i < len(mod_ids) and mod_ids[i] else ""
+        if wid and not wid.isdigit():
+            wid = ""
+
+        installed_mod = by_id.get(wid) if wid else None
+        if installed_mod is None and raw_name:
+            installed_mod = by_name.get(raw_name.lower())
+            if installed_mod is not None and not wid and installed_mod.workshop_id.isdigit():
+                wid = installed_mod.workshop_id
+
+        dedup_key = f"id:{wid}" if wid else f"name:{raw_name.lower()}"
+        if dedup_key in seen_keys or dedup_key == "name:":
+            continue
+        seen_keys.add(dedup_key)
+
+        info = details.get(wid) or {}
+        remote_ts = int(info.get("time_updated") or 0)
+        remote_size = int(info.get("file_size") or 0)
+        remote_title = str(info.get("title") or "").strip()
+
+        display_name = (
+            raw_name
+            or (installed_mod.name if installed_mod else "")
+            or remote_title
+            or (f"Workshop Mod {wid}" if wid else "Unknown Mod")
+        )
+
+        st = int(states.get(wid, 0)) if wid else 0
+        is_downloading = bool(st & (STATE_DOWNLOADING | STATE_DOWNLOAD_PENDING))
+        is_installed = (
+            (installed_mod is not None and installed_mod.is_valid)
+            or bool(st & STATE_INSTALLED)
+        )
+
+        if is_downloading:
+            status = "downloading"
+        elif not is_installed:
+            status = "missing" if wid.isdigit() else "unknown_id"
+        else:
+            local_ts = installed_mod.effective_updated_ts if installed_mod else 0
+            steam_needs_upd = bool(st & STATE_NEEDS_UPDATE)
+            web_needs_upd = remote_ts > 0 and local_ts > 0 and remote_ts > local_ts + 300
+            status = "outdated" if (steam_needs_upd or web_needs_upd) else "ok"
+
+        entries.append(
+            ModReadinessEntry(
+                name=display_name,
+                workshop_id=wid,
+                status=status,
+                installed_mod=installed_mod,
+                remote_time_updated=remote_ts,
+                remote_file_size=remote_size,
+                steam_state=st,
+            )
+        )
+
+    return ServerModsCheckResult(entries=entries, api_error=api_error)
+
 

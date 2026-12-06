@@ -1,12 +1,12 @@
 {
   "name": "DayZServerHub",
-  "version": "1.0.3",
-  "tag": "v1.0.3",
+  "version": "1.0.4",
+  "tag": "v1.0.4",
   "asset_name": "DayZServerHub.exe",
-  "size": 50784600,
-  "sha256": "c7715b4e4311362aff5cb72ff0853e12d1b61086618e4cd1a0c47b9cee3d6974",
-  "download_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/download/v1.0.3/DayZServerHub.exe",
-  "installer_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/download/v1.0.3/DayZServerHub_Setup_1.0.3.exe",
-  "html_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/tag/v1.0.3",
-  "notes": "DayZServerHub v1.0.3: fixed oversized notification/message dialogs by auto-sizing ModernMessageDialog tightly to content with scroll support and clamping all dialogs to available screen bounds."
+  "size": 50807805,
+  "sha256": "68ed59e7d82c620681da6559b6f719ee88a1e97b4f02e77a027ecf16fcbfeefb",
+  "download_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/download/v1.0.4/DayZServerHub.exe",
+  "installer_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/download/v1.0.4/DayZServerHub_Setup_1.0.4.exe",
+  "html_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/tag/v1.0.4",
+  "notes": "DayZServerHub v1.0.4: added pre-launch server mod verification & automatic update dialog — checks installed mods and Steam Workshop updates before joining a server, downloads/updates missing or outdated mods natively via Steamworks with live progress, and automatically launches DayZ once everything is ready."
 }
