@@ -121,6 +121,17 @@
       faq4_a: "Да. Все настройки, избранные серверы и подписки хранятся отдельно в папке профиля пользователя (%APPDATA%\\DayZServerHub) и полностью сохраняются при автообновлении и переустановке.",
       faq5_q: "Можно ли использовать приложение бесплатно?",
       faq5_a: "Да, DayZServerHub полностью бесплатен для игроков. При этом исходный код и бренд защищены лицензией All Rights Reserved (MoDiE Software) — копирование, изменение и коммерческое использование без разрешения запрещены.",
+      comm_kicker: "Сообщество",
+      comm_title: "Официальный Discord DayZServerHub",
+      comm_sub:
+        "Присоединяйтесь к сообществу MoDiE Software: анонсы обновлений, помощь с настройкой лаунчера, предложения новых функций и поддержка владельцев серверов.",
+      comm_b1: "Оперативные новости о релизах и новых возможностях лаунчера",
+      comm_b2: "Техническая поддержка и быстрые ответы от разработчика MoDiE",
+      comm_b3: "Идеи, баг-репорты и голосования за следующие функции",
+      comm_b4: "Помощь владельцам DayZ-серверов с настройкой автопоиска Discord",
+      comm_join_btn: "Войти в Discord сервер",
+      comm_issues_btn: "GitHub Issues",
+      comm_online_label: "ОНЛАЙН",
       footer_license: "Лицензия",
       footer_rights: "© 2026 MoDiE Software (MoDiE) • Все права защищены",
     },
@@ -226,6 +237,17 @@
       faq4_a: "Yes. All settings, favorites, and server subscriptions are stored in %APPDATA%\\DayZServerHub and remain intact across both auto-updates and installer upgrades.",
       faq5_q: "Is DayZServerHub free to use?",
       faq5_a: "Yes, DayZServerHub is completely free for players. Source code and branding are proprietary (All Rights Reserved by MoDiE Software) — unauthorized redistribution, modification, or commercial use is prohibited.",
+      comm_kicker: "Community",
+      comm_title: "Official DayZServerHub Discord",
+      comm_sub:
+        "Join the MoDiE Software community for release announcements, launcher troubleshooting, feature requests, and server owner Discord setup help.",
+      comm_b1: "Release announcements and early previews of upcoming features",
+      comm_b2: "Technical support and direct feedback with developer MoDiE",
+      comm_b3: "Feature suggestions, bug reports, and community polls",
+      comm_b4: "Help for DayZ server owners setting up automatic Discord discovery",
+      comm_join_btn: "Join Discord Server",
+      comm_issues_btn: "GitHub Issues",
+      comm_online_label: "ONLINE",
       footer_license: "License",
       footer_rights: "© 2026 MoDiE Software (MoDiE) • All Rights Reserved",
     },
@@ -471,6 +493,34 @@
     updateTag();
   }
 
+  let discordPresenceCount = null;
+
+  function renderDiscordPresence() {
+    const el = document.getElementById("discord-online-text");
+    if (!el) return;
+    const label = I18N[currentLang].comm_online_label || "ONLINE";
+    el.textContent = discordPresenceCount !== null ? `${discordPresenceCount} ${label}` : label;
+  }
+
+  async function fetchDiscordWidget() {
+    try {
+      const res = await fetch("https://discord.com/api/guilds/1578883127013679204/widget.json");
+      if (!res.ok) return;
+      const data = await res.json();
+      if (typeof data.presence_count === "number") {
+        discordPresenceCount = data.presence_count;
+        renderDiscordPresence();
+      }
+      if (data.instant_invite && /^https:\/\/discord\.(gg|com)\//i.test(data.instant_invite)) {
+        document.querySelectorAll("[data-discord-link]").forEach((a) => {
+          a.href = data.instant_invite;
+        });
+      }
+    } catch {
+      // keep static fallback invite
+    }
+  }
+
   function initEvents() {
     document.querySelectorAll("[data-lang-btn]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -479,6 +529,7 @@
           currentLang = lang;
           localStorage.setItem("dayzhub_site_lang", lang);
           applyTranslations();
+          renderDiscordPresence();
         }
       });
     });
@@ -494,6 +545,8 @@
     initScreenshotLightbox();
     initOwnerGenerator();
     applyTranslations();
+    renderDiscordPresence();
     fetchLatestRelease();
+    fetchDiscordWidget();
   });
 })();
