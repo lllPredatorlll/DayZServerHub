@@ -554,7 +554,13 @@ class MainWindow(QMainWindow):
 
         ok, detail = apply_windows_update(staged_path)
         if ok:
-            QTimer.singleShot(350, self.close)
+            def _exit_for_update() -> None:
+                self.close()
+                app = QApplication.instance()
+                if app is not None:
+                    app.quit()
+
+            QTimer.singleShot(250, _exit_for_update)
             return
 
         if detail == "NOT_FROZEN" and self._available_release and self._available_release.html_url:

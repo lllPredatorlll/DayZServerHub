@@ -1,12 +1,12 @@
 {
   "name": "DayZServerHub",
-  "version": "1.0.1",
-  "tag": "v1.0.1",
+  "version": "1.0.2",
+  "tag": "v1.0.2",
   "asset_name": "DayZServerHub.exe",
-  "size": 50778820,
-  "sha256": "bfaa525e40ccad2e226c8d06606b35f3c70c51bf6f63fb502cfe749d3a043f85",
-  "download_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/download/v1.0.1/DayZServerHub.exe",
-  "installer_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/download/v1.0.1/DayZServerHub_Setup_1.0.1.exe",
-  "html_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/tag/v1.0.1",
-  "notes": "DayZServerHub v1.0.1: added Cleanup Unused Mods button in the Mods section to unsubscribe (and optionally delete) Workshop mods not used by any subscribed server, with overlap re-check and safe preview dialog."
+  "size": 50782671,
+  "sha256": "b19ed7597e91f82a98b07a464dadc4c98b5c8f46c6e8fd2a9aaaa97e1ae18040",
+  "download_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/download/v1.0.2/DayZServerHub.exe",
+  "installer_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/download/v1.0.2/DayZServerHub_Setup_1.0.2.exe",
+  "html_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/tag/v1.0.2",
+  "notes": "DayZServerHub v1.0.2: fixed Windows in-app self-updater (eliminated console window flash, wait for both PyInstaller bootloader and child processes, clean environment on relaunch, atomic swap with backup/rollback and cross-drive/UAC support)."
 }

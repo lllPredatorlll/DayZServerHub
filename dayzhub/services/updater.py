@@ -278,8 +278,64 @@ class UpdateDownloadWorker(QThread):
             self.download_failed.emit(str(exc))
 
 
+def _build_clean_env() -> dict[str, str]:
+    """Return an environment dictionary stripped of PyInstaller runtime variables."""
+    env = dict(os.environ)
+    for key in list(env.keys()):
+        upper = key.upper()
+        if upper.startswith("_PYI_") or upper.startswith("_MEIPASS"):
+            env.pop(key, None)
+        elif upper in (
+            "PYTHONHOME",
+            "PYTHONPATH",
+            "TCL_LIBRARY",
+            "TK_LIBRARY",
+            "QT_PLUGIN_PATH",
+            "QML2_IMPORT_PATH",
+            "QML_IMPORT_PATH",
+        ):
+            env.pop(key, None)
+    return env
+
+
+def cleanup_leftover_update_files() -> None:
+    """Remove leftover backup/staged binaries and stale updater scripts after an update."""
+    import time
+
+    if os.name == "nt" and getattr(sys, "frozen", False):
+        try:
+            target = Path(sys.executable).resolve()
+            for suffix in (".old", ".new"):
+                candidate = target.with_name(target.name + suffix)
+                if candidate.is_file():
+                    try:
+                        candidate.unlink()
+                    except OSError:
+                        pass
+        except OSError:
+            pass
+
+    try:
+        tmp_dir = Path(tempfile.gettempdir())
+        now = time.time()
+        for pattern in ("dayzhub_update_*.ps1", "dayzhub_update_*.cmd"):
+            for f in tmp_dir.glob(pattern):
+                try:
+                    if now - f.stat().st_mtime > 60:
+                        f.unlink()
+                except OSError:
+                    pass
+    except OSError:
+        pass
+
+
+def _ps_single_quote(value: str) -> str:
+    """Escape a string for use inside PowerShell single-quoted literals."""
+    return "'" + value.replace("'", "''") + "'"
+
+
 def apply_windows_update(staged_exe_path: str) -> Tuple[bool, str]:
-    """Launch a detached helper batch script that replaces DayZServerHub.exe after exit and restarts it."""
+    """Launch a hidden detached PowerShell helper that replaces DayZServerHub.exe after exit and restarts it."""
     staged = Path(staged_exe_path).resolve()
     if not staged.is_file():
         return False, "Staged update binary does not exist."
@@ -288,49 +344,194 @@ def apply_windows_update(staged_exe_path: str) -> Tuple[bool, str]:
         return False, "NOT_FROZEN"
 
     target = Path(sys.executable).resolve()
-    pid = os.getpid()
+    child_pid = os.getpid()
+    parent_pid = os.getppid()
 
-    script_path = Path(tempfile.gettempdir()) / f"dayzhub_update_{pid}.cmd"
-    # Use PowerShell-free pure cmd.exe with retry loop for zero dependency issues
-    script_body = (
-        "@echo off\r\n"
-        "setlocal\r\n"
-        f'set "PID={pid}"\r\n'
-        f'set "SRC={staged}"\r\n'
-        f'set "DST={target}"\r\n'
-        "set /a WAIT=0\r\n"
-        ":waitloop\r\n"
-        'tasklist /FI "PID eq %PID%" 2>NUL | find /I "%PID%" >NUL\r\n'
-        "if not errorlevel 1 (\r\n"
-        "    set /a WAIT+=1\r\n"
-        "    if %WAIT% LSS 40 (\r\n"
-        "        timeout /t 1 /nobreak >NUL\r\n"
-        "        goto waitloop\r\n"
-        "    )\r\n"
-        ")\r\n"
-        "timeout /t 1 /nobreak >NUL\r\n"
-        "set /a TRIES=0\r\n"
-        ":copyloop\r\n"
-        'move /Y "%SRC%" "%DST%" >NUL 2>&1\r\n'
-        "if errorlevel 1 (\r\n"
-        "    set /a TRIES+=1\r\n"
-        "    if %TRIES% LSS 20 (\r\n"
-        "        timeout /t 1 /nobreak >NUL\r\n"
-        "        goto copyloop\r\n"
-        "    )\r\n"
-        "    exit /b 1\r\n"
-        ")\r\n"
-        'start "" "%DST%"\r\n'
-        'del "%~f0" >NUL 2>&1\r\n'
+    ps_exe = (
+        Path(os.environ.get("SystemRoot", r"C:\Windows"))
+        / "System32"
+        / "WindowsPowerShell"
+        / "v1.0"
+        / "powershell.exe"
     )
-    script_path.write_text(script_body, encoding="utf-8")
+    ps_cmd = str(ps_exe) if ps_exe.is_file() else "powershell.exe"
 
+    script_path = Path(tempfile.gettempdir()) / f"dayzhub_update_{child_pid}.ps1"
+    log_path = Path(tempfile.gettempdir()) / "dayzhub_updater.log"
+
+    src_ps = _ps_single_quote(str(staged))
+    dst_ps = _ps_single_quote(str(target))
+    dir_ps = _ps_single_quote(str(target.parent))
+    stem_ps = _ps_single_quote(target.stem)
+    log_ps = _ps_single_quote(str(log_path))
+
+    script_body = f"""param([switch]$Elevated)
+$ErrorActionPreference = 'Stop'
+
+$ChildPid  = {child_pid}
+$ParentPid = {parent_pid}
+$Src       = {src_ps}
+$Dst       = {dst_ps}
+$TargetDir = {dir_ps}
+$TargetStem = {stem_ps}
+$LogPath   = {log_ps}
+
+function Write-Log([string]$Msg) {{
+    try {{
+        $ts = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss.fff')
+        Add-Content -LiteralPath $LogPath -Value "[$ts] $Msg" -Encoding UTF8 -ErrorAction SilentlyContinue
+    }} catch {{}}
+}}
+
+function Test-AppStillRunning {{
+    try {{
+        if (Get-Process -Id $ChildPid -ErrorAction SilentlyContinue) {{ return $true }}
+    }} catch {{}}
+    try {{
+        $pp = Get-Process -Id $ParentPid -ErrorAction SilentlyContinue
+        if ($pp -and ($pp.ProcessName -ieq $TargetStem)) {{ return $true }}
+    }} catch {{}}
+    try {{
+        $samePath = Get-Process -Name $TargetStem -ErrorAction SilentlyContinue | Where-Object {{
+            try {{ $_.Path -ieq $Dst }} catch {{ $false }}
+        }}
+        if ($samePath) {{ return $true }}
+    }} catch {{}}
+    return $false
+}}
+
+Write-Log "Updater started (ChildPid=$ChildPid, ParentPid=$ParentPid, Elevated=$Elevated)"
+Write-Log "SRC=$Src -> DST=$Dst"
+
+# 1. Wait for both PyInstaller child & parent bootloader processes to fully exit
+for ($i = 0; $i -lt 150; $i++) {{
+    if (-not (Test-AppStillRunning)) {{ break }}
+    Start-Sleep -Milliseconds 300
+}}
+Start-Sleep -Milliseconds 600
+
+if (-not (Test-Path -LiteralPath $Src)) {{
+    Write-Log "ERROR: Staged binary missing: $Src"
+    Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
+    exit 1
+}}
+
+# 2. Check write permission in target directory; request UAC elevation once if needed (e.g. Program Files)
+$probe = Join-Path $TargetDir ('.dayzhub_upd_' + [guid]::NewGuid().ToString('N'))
+try {{
+    [System.IO.File]::WriteAllText($probe, 'ok')
+    [System.IO.File]::Delete($probe)
+}} catch [System.UnauthorizedAccessException] {{
+    if (-not $Elevated) {{
+        Write-Log "Target directory requires elevation; relaunching elevated."
+        try {{
+            Start-Process -FilePath 'powershell.exe' -Verb RunAs -WindowStyle Hidden -ArgumentList @(
+                '-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden',
+                '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath, '-Elevated'
+            )
+            exit 0
+        }} catch {{
+            Write-Log "ERROR: UAC elevation cancelled or failed: $($_.Exception.Message)"
+            exit 1
+        }}
+    }}
+}} catch {{}}
+
+# 3. Atomic swap with backup/rollback and retry loop
+$Backup = "$Dst.old"
+$swapped = $false
+$sameRoot = ([System.IO.Path]::GetPathRoot($Src) -ieq [System.IO.Path]::GetPathRoot($Dst))
+
+for ($attempt = 1; $attempt -le 40; $attempt++) {{
+    try {{
+        if (Test-Path -LiteralPath $Backup) {{
+            Remove-Item -LiteralPath $Backup -Force -ErrorAction SilentlyContinue
+        }}
+        $backedUp = $false
+        if (Test-Path -LiteralPath $Dst) {{
+            [System.IO.File]::Move($Dst, $Backup)
+            $backedUp = $true
+        }}
+        try {{
+            if ($sameRoot) {{
+                [System.IO.File]::Move($Src, $Dst)
+            }} else {{
+                [System.IO.File]::Copy($Src, $Dst, $true)
+                Remove-Item -LiteralPath $Src -Force -ErrorAction SilentlyContinue
+            }}
+        }} catch {{
+            if ($backedUp -and (Test-Path -LiteralPath $Backup) -and -not (Test-Path -LiteralPath $Dst)) {{
+                try {{ [System.IO.File]::Move($Backup, $Dst) }} catch {{}}
+            }}
+            throw
+        }}
+        if ((Test-Path -LiteralPath $Dst) -and ((Get-Item -LiteralPath $Dst).Length -gt 1048576)) {{
+            $swapped = $true
+            Write-Log "Swap succeeded on attempt $attempt"
+            break
+        }}
+    }} catch {{
+        Write-Log "Attempt $attempt failed: $($_.Exception.Message)"
+        Start-Sleep -Milliseconds 500
+    }}
+}}
+
+if (Test-Path -LiteralPath $Backup) {{
+    Remove-Item -LiteralPath $Backup -Force -ErrorAction SilentlyContinue
+}}
+
+if (-not $swapped) {{
+    Write-Log "ERROR: Swap failed after all retries."
+    Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
+    exit 1
+}}
+
+# 4. Relaunch updated DayZServerHub.exe cleanly
+Start-Sleep -Milliseconds 300
+try {{
+    Start-Process -FilePath $Dst -WorkingDirectory $TargetDir
+    Write-Log "Relaunched $Dst"
+}} catch {{
+    Write-Log "ERROR: Failed to relaunch: $($_.Exception.Message)"
+}}
+
+Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
+exit 0
+"""
+
+    # UTF-8 with BOM is required for Windows PowerShell 5.1 to handle non-ASCII paths (e.g. Cyrillic)
+    with script_path.open("w", encoding="utf-8-sig", newline="\r\n") as fh:
+        fh.write(script_body)
+
+    startupinfo = subprocess.STARTUPINFO()
+    startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    startupinfo.wShowWindow = 0  # SW_HIDE
+
+    # Use CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP (NEVER combine with DETACHED_PROCESS)
     creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) | getattr(
-        subprocess, "DETACHED_PROCESS", 0x00000008
+        subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200
     )
+
     subprocess.Popen(
-        ["cmd.exe", "/c", str(script_path)],
+        [
+            ps_cmd,
+            "-NoProfile",
+            "-NonInteractive",
+            "-WindowStyle",
+            "Hidden",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            str(script_path),
+        ],
+        cwd=tempfile.gettempdir(),
+        env=_build_clean_env(),
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        startupinfo=startupinfo,
         creationflags=creation_flags,
         close_fds=True,
     )
     return True, str(target)
+
