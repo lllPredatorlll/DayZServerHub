@@ -27,7 +27,7 @@ Also supported:
 
 ## Download
 
-Download **`DayZServerHub_Setup_1.0.0.exe`** (Windows Installer — recommended) or the standalone **`DayZServerHub.exe`** from the [Releases](https://github.com/lllPredatorlll/DayZServerHub/releases/latest) page.
+Download **`DayZServerHub_Setup_<version>.exe`** (Windows Installer — recommended) or the standalone **`DayZServerHub.exe`** from the [Releases](https://github.com/lllPredatorlll/DayZServerHub/releases/latest) page.
 
 ## Build From Source
 

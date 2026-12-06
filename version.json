@@ -1,12 +1,12 @@
 {
   "name": "DayZServerHub",
-  "version": "1.0.0",
-  "tag": "v1.0.0",
+  "version": "1.0.1",
+  "tag": "v1.0.1",
   "asset_name": "DayZServerHub.exe",
-  "size": 50769456,
-  "sha256": "f17aac6f78359664361bb4452a9b6bf7772de4642ac762342dfcf545a2c9fa89",
-  "download_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/download/v1.0.0/DayZServerHub.exe",
-  "installer_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/download/v1.0.0/DayZServerHub_Setup_1.0.0.exe",
-  "html_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/tag/v1.0.0",
-  "notes": "DayZServerHub v1.0.0 with Windows Installer, native Steamworks Workshop integration, smart server subscriptions, Discord auto-discovery, 8 languages, and automatic GitHub Releases updater."
+  "size": 50778820,
+  "sha256": "bfaa525e40ccad2e226c8d06606b35f3c70c51bf6f63fb502cfe749d3a043f85",
+  "download_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/download/v1.0.1/DayZServerHub.exe",
+  "installer_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/download/v1.0.1/DayZServerHub_Setup_1.0.1.exe",
+  "html_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/tag/v1.0.1",
+  "notes": "DayZServerHub v1.0.1: added Cleanup Unused Mods button in the Mods section to unsubscribe (and optionally delete) Workshop mods not used by any subscribed server, with overlap re-check and safe preview dialog."
 }

@@ -248,7 +248,12 @@ class MainWindow(QMainWindow):
 
         # --- Page 1: Mods ---
         self.mods_view = ModsView(
-            self._tr, settings=self._settings, steam_client=self._steam, parent=self.stack
+            self._tr,
+            settings=self._settings,
+            steam_client=self._steam,
+            live_servers_provider=self.server_model.all_servers,
+            rescan_mods_provider=self._scan_mods_and_return,
+            parent=self.stack,
         )
         self.mods_view.apply_column_widths(self._settings.mod_column_widths)
         self.mods_view.refresh_requested.connect(self._scan_mods)

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Dict, List, Optional
+from typing import Callable, Dict, List, Optional
 
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QColor
@@ -20,14 +20,19 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from dayzhub.config import detect_workshop_dir
+from dayzhub.config import detect_workshop_dir, save_settings
 from dayzhub.i18n import Translator
-from dayzhub.models import LauncherSettings, ModInfo
+from dayzhub.models import LauncherSettings, ModInfo, ServerInfo
 from dayzhub.services.mod_manager import (
     ModUpdateCheckWorker,
     delete_mod_from_disk,
     open_in_explorer,
     open_workshop_item,
+)
+from dayzhub.services.server_subscriptions import (
+    UnusedModsPlan,
+    analyze_unused_mods,
+    sync_subscriptions_with_live_servers,
 )
 from dayzhub.services.steam_workshop import (
     STATE_DOWNLOADING,
@@ -36,7 +41,7 @@ from dayzhub.services.steam_workshop import (
     SteamWorkshopClient,
     format_bytes_short,
 )
-from dayzhub.ui.dialogs import ModernMessageDialog
+from dayzhub.ui.dialogs import CleanupUnusedModsDialog, ModernMessageDialog
 from dayzhub.ui.theme import svg_icon
 
 
@@ -54,12 +59,16 @@ class ModsView(QWidget):
         tr: Translator,
         settings: Optional[LauncherSettings] = None,
         steam_client: Optional[SteamWorkshopClient] = None,
+        live_servers_provider: Optional[Callable[[], List[ServerInfo]]] = None,
+        rescan_mods_provider: Optional[Callable[[], List[ModInfo]]] = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self._tr = tr
         self._settings = settings
         self._steam = steam_client
+        self._live_servers_provider = live_servers_provider
+        self._rescan_mods_provider = rescan_mods_provider
         self._mods: List[ModInfo] = []
         self._dayz_path: str = ""
         self._remote_info: Dict[str, dict] = {}
@@ -81,14 +90,23 @@ class ModsView(QWidget):
 
         self.search_input = QLineEdit(self)
         self.search_input.setClearButtonEnabled(True)
-        self.search_input.setFixedWidth(280)
+        self.search_input.setMinimumWidth(170)
+        self.search_input.setMaximumWidth(250)
         self.search_input.textChanged.connect(self._render_table)
         top_bar.addWidget(self.search_input)
 
         self.lbl_summary = QLabel(self)
-        self.lbl_summary.setStyleSheet("color: #848D9D; font-size: 12px; padding-left: 6px;")
+        self.lbl_summary.setStyleSheet("color: #848D9D; font-size: 12px; padding-left: 4px;")
         top_bar.addWidget(self.lbl_summary)
         top_bar.addStretch(1)
+
+        self.btn_cleanup_unused = QPushButton(self)
+        self.btn_cleanup_unused.setProperty("class", "DangerOutlineBtn")
+        self.btn_cleanup_unused.setIcon(svg_icon("trash", 14))
+        self.btn_cleanup_unused.setIconSize(QSize(14, 14))
+        self.btn_cleanup_unused.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_cleanup_unused.clicked.connect(self._cleanup_unused_mods)
+        top_bar.addWidget(self.btn_cleanup_unused)
 
         self.btn_check_updates = QPushButton(self)
         self.btn_check_updates.setProperty("class", "CrimsonBtn")
@@ -470,9 +488,93 @@ class ModsView(QWidget):
             self._settings,
         )
 
+    def _build_unused_mods_plan(self, rescan: bool = False) -> UnusedModsPlan:
+        if rescan and self._rescan_mods_provider is not None:
+            self._mods = list(self._rescan_mods_provider())
+
+        live_list = self._live_servers_provider() if self._live_servers_provider else []
+        if self._settings is not None and live_list:
+            if sync_subscriptions_with_live_servers(self._settings, live_list):
+                save_settings(self._settings)
+
+        live_by_addr = {s.address: s for s in live_list}
+        steam_ids: List[str] = []
+        if self._steam is not None and self._steam.is_connected:
+            steam_ids = self._steam.get_subscribed_ids()
+
+        subs = self._settings.subscribed_servers if self._settings is not None else {}
+        return analyze_unused_mods(
+            subscribed_servers=subs,
+            installed_mods=self._mods,
+            steam_subscribed_ids=steam_ids,
+            live_servers_by_addr=live_by_addr,
+        )
+
+    def _cleanup_unused_mods(self) -> None:
+        """Open confirmation dialog to unsubscribe/delete mods not present in any subscribed server."""
+        plan = self._build_unused_mods_plan(rescan=False)
+        dlg = CleanupUnusedModsDialog(
+            plan=plan,
+            tr=self._tr,
+            recheck_fn=lambda: self._build_unused_mods_plan(rescan=True),
+            settings=self._settings,
+            parent=self.window(),
+        )
+        if dlg.exec() != CleanupUnusedModsDialog.DialogCode.Accepted:
+            return
+        if dlg.chosen_action == CleanupUnusedModsDialog.ACTION_CANCEL:
+            return
+
+        selected = dlg.selected_mods()
+        if not selected:
+            return
+
+        wids_to_unsub = [m.mod_id for m in selected if m.mod_id]
+        unsub_count = 0
+        if wids_to_unsub and self._steam is not None:
+            if self._steam.ensure_connected(self._dayz_path):
+                unsub_count = self._steam.unsubscribe_items(wids_to_unsub)
+
+        kept_count = len(dlg.plan.kept_mods)
+        if dlg.chosen_action == CleanupUnusedModsDialog.ACTION_UNSUB_ONLY:
+            self.refresh_requested.emit()
+            ModernMessageDialog.show_info(
+                self.window(),
+                self._tr.tr("dlg_cleanup_title"),
+                self._tr.tr("dlg_cleanup_done_unsub", unsub=unsub_count, kept=kept_count),
+                self._tr,
+                self._settings,
+            )
+            return
+
+        deleted_count = 0
+        for entry in selected:
+            if entry.installed_mod is not None:
+                ok, _err = delete_mod_from_disk(entry.installed_mod.path, self._dayz_path)
+                if ok:
+                    deleted_count += 1
+            elif entry.mod_id and unsub_count > 0:
+                deleted_count += 1
+
+        self.refresh_requested.emit()
+        ModernMessageDialog.show_info(
+            self.window(),
+            self._tr.tr("dlg_cleanup_title"),
+            self._tr.tr(
+                "dlg_cleanup_done_delete",
+                deleted=deleted_count,
+                unsub=unsub_count,
+                kept=kept_count,
+            ),
+            self._tr,
+            self._settings,
+        )
+
     def retranslate(self, tr: Translator) -> None:
         self._tr = tr
         self.search_input.setPlaceholderText(tr.tr("mods_search_placeholder"))
+        self.btn_cleanup_unused.setText(tr.tr("mods_cleanup_unused"))
+        self.btn_cleanup_unused.setToolTip(tr.tr("tip_mods_cleanup_unused"))
         self.btn_check_updates.setText(tr.tr("mods_check_updates"))
         self.btn_refresh.setText(tr.tr("mods_refresh"))
         self.btn_open_folder.setText(tr.tr("mods_open_folder"))

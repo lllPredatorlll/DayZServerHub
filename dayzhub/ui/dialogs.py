@@ -43,6 +43,7 @@ from dayzhub.services.server_fetcher import SingleServerA2SWorker, normalize_dis
 from dayzhub.services.server_subscriptions import (
     SubscribedModAnalysis,
     UnsubscribePlan,
+    UnusedModsPlan,
     format_size_bytes,
 )
 from dayzhub.services.steam_workshop import (
@@ -1419,4 +1420,250 @@ class UnsubscribeServerDialog(ModernDialog):
             for item, entry in self._unique_items
             if item.checkState() == Qt.CheckState.Checked
         ]
+
+
+class CleanupUnusedModsDialog(ModernDialog):
+    """Dialog showing all mods NOT present in any subscribed server for selective unsubscribe/delete."""
+
+    ACTION_CANCEL = 0
+    ACTION_UNSUB_ONLY = 1
+    ACTION_UNSUB_AND_DELETE = 2
+
+    def __init__(
+        self,
+        plan: UnusedModsPlan,
+        tr: Translator,
+        recheck_fn: Optional[Callable[[], UnusedModsPlan]] = None,
+        settings: Optional[LauncherSettings] = None,
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(
+            title=tr.tr("dlg_cleanup_title"),
+            settings=settings,
+            geometry_key="cleanup_unused_mods_dialog",
+            default_size=(700, 560),
+            min_size=(560, 420),
+            resizable=True,
+            parent=parent,
+        )
+        self._tr = tr
+        self._plan = plan
+        self._recheck_fn = recheck_fn
+        self.chosen_action: int = self.ACTION_CANCEL
+        self._unused_items: List[Tuple[QListWidgetItem, SubscribedModAnalysis]] = []
+
+        # Top header + Re-check button
+        top_row = QHBoxLayout()
+        top_row.setSpacing(10)
+
+        self.lbl_header = QLabel(self.body_widget)
+        self.lbl_header.setWordWrap(True)
+        self.lbl_header.setStyleSheet("color: #E2E9F4; font-size: 12.5px; font-weight: 600;")
+        top_row.addWidget(self.lbl_header, 1)
+
+        self.btn_recheck = QPushButton(tr.tr("dlg_unsub_srv_recheck"), self.body_widget)
+        self.btn_recheck.setProperty("class", "FlatOutlineBtn")
+        self.btn_recheck.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_recheck.clicked.connect(self._on_recheck)
+        self.btn_recheck.setVisible(recheck_fn is not None)
+        top_row.addWidget(self.btn_recheck, 0, Qt.AlignmentFlag.AlignTop)
+        self.body_layout.addLayout(top_row)
+
+        # Warning banner when user has 0 subscribed servers
+        self.lbl_no_subs_warn = QLabel(tr.tr("dlg_cleanup_no_subs_warn"), self.body_widget)
+        self.lbl_no_subs_warn.setWordWrap(True)
+        self.lbl_no_subs_warn.setStyleSheet(
+            "background-color: #221B10; border: 1px solid #594422; border-radius: 7px;"
+            "padding: 8px 10px; color: #ECC47B; font-size: 11.5px;"
+        )
+        self.lbl_no_subs_warn.setVisible(False)
+        self.body_layout.addWidget(self.lbl_no_subs_warn)
+
+        self.lbl_recheck_status = QLabel("", self.body_widget)
+        self.lbl_recheck_status.setStyleSheet("color: #7CE0AF; font-size: 11.5px;")
+        self.lbl_recheck_status.setVisible(False)
+        self.body_layout.addWidget(self.lbl_recheck_status)
+
+        # Section 1: Unused mods (checkable + Select all toggle)
+        unused_hdr_row = QHBoxLayout()
+        unused_hdr_row.setSpacing(8)
+        self.lbl_unused_hdr = QLabel(self.body_widget)
+        self.lbl_unused_hdr.setStyleSheet(
+            "color: #E6AAB4; font-size: 12px; font-weight: 700; padding-top: 2px;"
+        )
+        unused_hdr_row.addWidget(self.lbl_unused_hdr, 1)
+
+        self.cb_select_all = QCheckBox(tr.tr("btn_select_all"), self.body_widget)
+        self.cb_select_all.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.cb_select_all.toggled.connect(self._toggle_select_all)
+        unused_hdr_row.addWidget(self.cb_select_all)
+        self.body_layout.addLayout(unused_hdr_row)
+
+        self.list_unused = QListWidget(self.body_widget)
+        self.list_unused.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self.list_unused.itemChanged.connect(self._update_action_buttons)
+        self.body_layout.addWidget(self.list_unused, 3)
+
+        # Section 2: Mods used by subscribed servers (kept)
+        self.lbl_kept_hdr = QLabel(self.body_widget)
+        self.lbl_kept_hdr.setStyleSheet(
+            "color: #7CE0AF; font-size: 12px; font-weight: 700; padding-top: 2px;"
+        )
+        self.body_layout.addWidget(self.lbl_kept_hdr)
+
+        self.list_kept = QListWidget(self.body_widget)
+        self.list_kept.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self.body_layout.addWidget(self.list_kept, 2)
+
+        # Bottom action buttons
+        btn_row = QHBoxLayout()
+        btn_row.setSpacing(8)
+
+        btn_cancel = QPushButton(tr.tr("dlg_cancel"), self.body_widget)
+        btn_cancel.setProperty("class", "FlatOutlineBtn")
+        btn_cancel.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_cancel.clicked.connect(self.reject)
+        btn_row.addWidget(btn_cancel)
+
+        btn_row.addStretch(1)
+
+        self.btn_unsub_only = QPushButton(self.body_widget)
+        self.btn_unsub_only.setProperty("class", "FlatOutlineBtn")
+        self.btn_unsub_only.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_unsub_only.clicked.connect(self._on_unsub_only)
+        btn_row.addWidget(self.btn_unsub_only)
+
+        self.btn_unsub_delete = QPushButton(self.body_widget)
+        self.btn_unsub_delete.setProperty("class", "DangerOutlineBtn")
+        self.btn_unsub_delete.setIcon(svg_icon("trash", 14))
+        self.btn_unsub_delete.setIconSize(QSize(14, 14))
+        self.btn_unsub_delete.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_unsub_delete.clicked.connect(self._on_unsub_delete)
+        btn_row.addWidget(self.btn_unsub_delete)
+
+        self.body_layout.addLayout(btn_row)
+        self._render_plan(plan)
+
+    def _render_plan(self, plan: UnusedModsPlan) -> None:
+        self._plan = plan
+        self._unused_items.clear()
+
+        self.lbl_header.setText(
+            self._tr.tr("dlg_cleanup_header", servers=plan.subscribed_servers_count)
+        )
+        self.lbl_no_subs_warn.setVisible(plan.subscribed_servers_count == 0)
+        self.lbl_unused_hdr.setText(
+            self._tr.tr(
+                "dlg_cleanup_unused_hdr",
+                count=len(plan.unused_mods),
+                size=format_size_bytes(plan.total_reclaim_bytes),
+            )
+        )
+        self.lbl_kept_hdr.setText(
+            self._tr.tr("dlg_cleanup_kept_hdr", count=len(plan.kept_mods))
+        )
+
+        # When there are 0 subscribed servers, leave unchecked by default for safety
+        default_checked = plan.subscribed_servers_count > 0
+
+        self.list_unused.blockSignals(True)
+        self.list_unused.clear()
+        if not plan.unused_mods:
+            empty_u = QListWidgetItem(self._tr.tr("dlg_cleanup_unused_none"))
+            empty_u.setForeground(QColor("#808A9B"))
+            empty_u.setFlags(Qt.ItemFlag.NoItemFlags)
+            self.list_unused.addItem(empty_u)
+        else:
+            for entry in plan.unused_mods:
+                id_part = f" [{entry.mod_id}]" if entry.mod_id else ""
+                size_part = (
+                    f" — {entry.size_human}"
+                    if entry.installed_mod is not None
+                    else f" — {self._tr.tr('dlg_unsub_srv_not_installed')}"
+                )
+                item = QListWidgetItem(f"{entry.mod_name}{id_part}{size_part}")
+                item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable)
+                item.setCheckState(
+                    Qt.CheckState.Checked if default_checked else Qt.CheckState.Unchecked
+                )
+                self.list_unused.addItem(item)
+                self._unused_items.append((item, entry))
+        self.list_unused.blockSignals(False)
+
+        self.cb_select_all.blockSignals(True)
+        self.cb_select_all.setEnabled(bool(plan.unused_mods))
+        self.cb_select_all.setChecked(bool(plan.unused_mods) and default_checked)
+        self.cb_select_all.blockSignals(False)
+
+        self.list_kept.clear()
+        if not plan.kept_mods:
+            empty_k = QListWidgetItem(self._tr.tr("dlg_cleanup_kept_none"))
+            empty_k.setForeground(QColor("#808A9B"))
+            empty_k.setFlags(Qt.ItemFlag.NoItemFlags)
+            self.list_kept.addItem(empty_k)
+        else:
+            for entry in plan.kept_mods:
+                id_part = f" [{entry.mod_id}]" if entry.mod_id else ""
+                servers_str = ", ".join(entry.shared_with_servers[:3])
+                if len(entry.shared_with_servers) > 3:
+                    servers_str += f" (+{len(entry.shared_with_servers) - 3})"
+                used_part = self._tr.tr("dlg_unsub_srv_used_by", servers=servers_str)
+                item = QListWidgetItem(f"{entry.mod_name}{id_part}  •  {used_part}")
+                item.setForeground(QColor("#8FD9B5"))
+                item.setFlags(Qt.ItemFlag.ItemIsEnabled)
+                self.list_kept.addItem(item)
+
+        self._update_action_buttons()
+
+    def _toggle_select_all(self, checked: bool) -> None:
+        state = Qt.CheckState.Checked if checked else Qt.CheckState.Unchecked
+        self.list_unused.blockSignals(True)
+        for item, _entry in self._unused_items:
+            item.setCheckState(state)
+        self.list_unused.blockSignals(False)
+        self._update_action_buttons()
+
+    def _update_action_buttons(self) -> None:
+        selected = self.selected_mods()
+        cnt = len(selected)
+        ws_cnt = sum(1 for m in selected if m.mod_id)
+        self.btn_unsub_only.setText(self._tr.tr("dlg_cleanup_unsub_only", count=ws_cnt))
+        self.btn_unsub_only.setEnabled(ws_cnt > 0)
+        self.btn_unsub_delete.setText(self._tr.tr("dlg_cleanup_unsub_delete", count=cnt))
+        self.btn_unsub_delete.setEnabled(cnt > 0)
+
+    def _on_recheck(self) -> None:
+        if self._recheck_fn is None:
+            return
+        fresh = self._recheck_fn()
+        self._render_plan(fresh)
+        self.lbl_recheck_status.setText(
+            self._tr.tr(
+                "dlg_cleanup_rechecked",
+                servers=fresh.subscribed_servers_count,
+                unused=len(fresh.unused_mods),
+                kept=len(fresh.kept_mods),
+            )
+        )
+        self.lbl_recheck_status.setVisible(True)
+
+    def _on_unsub_only(self) -> None:
+        self.chosen_action = self.ACTION_UNSUB_ONLY
+        self.accept()
+
+    def _on_unsub_delete(self) -> None:
+        self.chosen_action = self.ACTION_UNSUB_AND_DELETE
+        self.accept()
+
+    @property
+    def plan(self) -> UnusedModsPlan:
+        return self._plan
+
+    def selected_mods(self) -> List[SubscribedModAnalysis]:
+        return [
+            entry
+            for item, entry in self._unused_items
+            if item.checkState() == Qt.CheckState.Checked
+        ]
+
 

@@ -224,3 +224,115 @@ def analyze_server_unsubscribe(
         shared_mods=shared_mods,
         other_subscribed_count=other_count,
     )
+
+
+@dataclass
+class UnusedModsPlan:
+    """Plan separating mods not used by any subscribed server from mods kept for subscriptions."""
+
+    subscribed_servers_count: int = 0
+    unused_mods: List[SubscribedModAnalysis] = field(default_factory=list)
+    kept_mods: List[SubscribedModAnalysis] = field(default_factory=list)
+
+    @property
+    def total_reclaim_bytes(self) -> int:
+        return sum(m.size_bytes for m in self.unused_mods)
+
+
+def analyze_unused_mods(
+    subscribed_servers: Dict[str, dict],
+    installed_mods: List[ModInfo],
+    steam_subscribed_ids: Optional[List[str]] = None,
+    live_servers_by_addr: Optional[Dict[str, ServerInfo]] = None,
+) -> UnusedModsPlan:
+    """Find all installed or Steam-subscribed mods not required by ANY subscribed server."""
+    live_map = live_servers_by_addr or {}
+    _by_id, by_name = index_mods_by_id_and_name(installed_mods)
+
+    used_by_id: Dict[str, List[str]] = {}
+    used_by_name: Dict[str, List[str]] = {}
+
+    for addr, rec in subscribed_servers.items():
+        live = live_map.get(addr)
+        srv_name = live.name if live is not None else str(rec.get("name") or addr)
+        pairs = _extract_server_mod_pairs(live, rec)
+        for wid, mname in pairs:
+            if not wid and mname:
+                im = by_name.get(mname.lower())
+                if im and im.workshop_id:
+                    wid = im.workshop_id
+            if wid:
+                lst = used_by_id.setdefault(wid, [])
+                if srv_name not in lst:
+                    lst.append(srv_name)
+            if mname:
+                low = mname.lower()
+                lst2 = used_by_name.setdefault(low, [])
+                if srv_name not in lst2:
+                    lst2.append(srv_name)
+
+    unused_mods: List[SubscribedModAnalysis] = []
+    kept_mods: List[SubscribedModAnalysis] = []
+    seen_wids: Set[str] = set()
+
+    for mod in installed_mods:
+        wid = (mod.workshop_id or "").strip()
+        if wid:
+            seen_wids.add(wid)
+
+        servers: List[str] = []
+        if wid and wid in used_by_id:
+            for sname in used_by_id[wid]:
+                if sname not in servers:
+                    servers.append(sname)
+        low_name = (mod.name or "").strip().lower()
+        if low_name and low_name in used_by_name:
+            for sname in used_by_name[low_name]:
+                if sname not in servers:
+                    servers.append(sname)
+
+        entry = SubscribedModAnalysis(
+            mod_id=wid,
+            mod_name=mod.name or (f"Workshop Mod {wid}" if wid else mod.path),
+            installed_mod=mod,
+            shared_with_servers=servers,
+        )
+        if entry.is_shared:
+            kept_mods.append(entry)
+        else:
+            unused_mods.append(entry)
+
+    # Also include Steam Workshop subscriptions not currently on disk
+    for raw_wid in steam_subscribed_ids or []:
+        wid = str(raw_wid).strip()
+        if not wid or wid in seen_wids:
+            continue
+        seen_wids.add(wid)
+        if wid in used_by_id:
+            kept_mods.append(
+                SubscribedModAnalysis(
+                    mod_id=wid,
+                    mod_name=f"Workshop Mod {wid}",
+                    installed_mod=None,
+                    shared_with_servers=list(used_by_id[wid]),
+                )
+            )
+        else:
+            unused_mods.append(
+                SubscribedModAnalysis(
+                    mod_id=wid,
+                    mod_name=f"Workshop Mod {wid}",
+                    installed_mod=None,
+                    shared_with_servers=[],
+                )
+            )
+
+    unused_mods.sort(key=lambda m: (-m.size_bytes, m.mod_name.lower()))
+    kept_mods.sort(key=lambda m: m.mod_name.lower())
+
+    return UnusedModsPlan(
+        subscribed_servers_count=len(subscribed_servers),
+        unused_mods=unused_mods,
+        kept_mods=kept_mods,
+    )
+
