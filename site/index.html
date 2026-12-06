@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DayZServerHub — Современный лаунчер DayZ Standalone</title>
+  <meta name="description" content="DayZServerHub — современный бесплатный лаунчер DayZ Standalone для Windows с нативным Steamworks SDK, умными подписками на серверы, очисткой неиспользуемых модов и автообновлением." />
+  <meta name="theme-color" content="#0B0D11" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="DayZServerHub — DayZ Standalone Launcher" />
+  <meta property="og:description" content="Нативный Steam Workshop, умные подписки, очистка неиспользуемых модов, автопоиск Discord серверов и автообновление. От MoDiE Software." />
+  <meta property="og:image" content="./logo.png" />
+
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="apple-touch-icon" href="./logo.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Sticky App-Style Title Bar -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <a href="#" class="brand">
+          <img src="./favicon.svg" alt="DayZServerHub" class="brand-logo" />
+          <span class="brand-name">DayZServerHub</span>
+        </a>
+        <span class="pill" data-version>v1.0.3</span>
+        <span class="pill pill-green hide-sm">
+          <span class="status-dot"></span>
+          <span data-i18n="pill_steam">STEAMWORKS READY</span>
+        </span>
+      </div>
+
+      <nav class="nav-links" aria-label="Navigation">
+        <a href="#features" data-i18n="nav_features">Возможности</a>
+        <a href="#server-owners" data-i18n="nav_owners">Владельцам серверов</a>
+        <a href="#download" data-i18n="nav_download">Скачать</a>
+        <a href="#faq" data-i18n="nav_faq">FAQ</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" class="lang-btn active" data-lang-btn="ru">RU</button>
+          <button type="button" class="lang-btn" data-lang-btn="en">EN</button>
+        </div>
+
+        <a
+          href="https://discord.com/channels/1578883127013679204"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="btn btn-icon"
+          title="Discord"
+          aria-label="Discord"
+        >
+          <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="currentColor" d="M19.27 5.33C17.94 4.71 16.5 4.26 15 4a.09.09 0 0 0-.07.03c-.18.33-.39.76-.53 1.09a16.09 16.09 0 0 0-4.8 0c-.14-.34-.35-.76-.54-1.09-.01-.02-.04-.03-.07-.03-1.5.26-2.93.71-4.27 1.33-.01 0-.02.01-.03.02-2.72 4.07-3.47 8.03-3.1 11.95 0 .02.01.04.03.05 1.8 1.32 3.53 2.12 5.24 2.65.03.01.06 0 .07-.02.4-.55.76-1.13 1.07-1.74.02-.04 0-.08-.04-.09-.57-.22-1.11-.48-1.64-.78-.04-.02-.04-.08-.01-.11.11-.08.22-.17.33-.25.02-.02.05-.02.07-.01 3.44 1.57 7.15 1.57 10.55 0 .02-.01.05-.01.07.01.11.09.22.17.33.26.04.03.04.09-.01.11-.52.31-1.07.56-1.64.78-.04.01-.05.06-.04.09.32.61.68 1.19 1.07 1.74.03.01.06.02.09.01 1.72-.53 3.45-1.33 5.25-2.65.02-.01.03-.03.03-.05.44-4.53-.73-8.46-3.1-11.95-.01-.01-.02-.02-.04-.02zM8.52 14.91c-1.03 0-1.89-.95-1.89-2.12s.84-2.12 1.89-2.12c1.06 0 1.9.96 1.89 2.12 0 1.17-.84 2.12-1.89 2.12zm6.97 0c-1.03 0-1.89-.95-1.89-2.12s.84-2.12 1.89-2.12c1.06 0 1.9.96 1.89 2.12 0 1.17-.83 2.12-1.89 2.12z"/>
+          </svg>
+        </a>
+
+        <a
+          id="nav-dl-btn"
+          href="https://github.com/lllPredatorlll/DayZServerHub/releases/latest"
+          class="btn btn-emerald btn-sm"
+        >
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M8 2.5V10.5M8 10.5L4.8 7.3M8 10.5L11.2 7.3M2.8 13.2H13.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span data-i18n="nav_cta">Скачать</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="hero-eyebrow">
+            <span class="pill" data-i18n="hero_badge_os">WINDOWS 10 / 11 • 64-BIT • БЕСПЛАТНО</span>
+          </div>
+
+          <h1 class="hero-title">
+            <span data-i18n="hero_title_1">Быстрый лаунчер DayZ с </span><span data-i18n="hero_title_2">нативным Steam Workshop</span>
+          </h1>
+
+          <p class="hero-desc" data-i18n="hero_desc">
+            Умные подписки на серверы, очистка неиспользуемых модов с проверкой пересечений, автопоиск Discord и мгновенное автообновление — в едином тёмном интерфейсе от MoDiE Software.
+          </p>
+
+          <div class="hero-cta">
+            <a
+              id="hero-dl-installer"
+              href="https://github.com/lllPredatorlll/DayZServerHub/releases/latest"
+              class="btn btn-emerald btn-lg"
+            >
+              <svg width="17" height="17" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M8 2.3V10.4M8 10.4L4.7 7.1M8 10.4L11.3 7.1M2.5 13.3H13.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span class="btn-label">Скачать установщик v1.0.3</span>
+            </a>
+
+            <a
+              id="hero-dl-portable"
+              href="https://github.com/lllPredatorlll/DayZServerHub/releases/latest"
+              class="btn btn-primary btn-lg"
+            >
+              <span data-i18n="hero_dl_portable">Portable .exe</span>
+            </a>
+
+            <a
+              href="https://github.com/lllPredatorlll/DayZServerHub/releases"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-outline btn-lg"
+              data-i18n="hero_all_releases"
+            >
+              Все релизы
+            </a>
+          </div>
+
+          <div class="hero-meta">
+            <span class="hero-meta-item">
+              <span data-i18n="meta_version">Версия:</span>
+              <strong data-version>v1.0.3</strong>
+            </span>
+            <span class="hero-meta-item">
+              <span data-i18n="meta_size">Размер:</span>
+              <strong id="hero-size">50.0 MB</strong>
+            </span>
+            <span class="hero-meta-item">
+              <span data-i18n="meta_langs">Языков:</span>
+              <strong data-i18n="meta_langs_val">8 (RU / EN / UK / DE / FR / ES / PL / ZH)</strong>
+            </span>
+          </div>
+
+          <button
+            type="button"
+            id="sha-copy-btn"
+            class="sha-chip"
+            title="SHA-256"
+          >
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M8 1.8L13.2 4.1V7.7C13.2 11 11 13.4 8 14.4C5 13.4 2.8 11 2.8 7.7V4.1L8 1.8Z" stroke="#7ac9a7" stroke-width="1.4" stroke-linejoin="round"/>
+              <path d="M5.7 8.1L7.3 9.7L10.5 6.4" stroke="#7ac9a7" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span id="sha-value">SHA-256: c7715b4e4311362a…9cee3d6974</span>
+          </button>
+        </div>
+
+        <!-- Interactive Desktop App Window Mockup -->
+        <div class="app-window" aria-label="DayZServerHub Desktop Preview">
+          <div class="app-titlebar">
+            <div class="app-title-left">
+              <img src="./favicon.svg" alt="" />
+              <span>DayZServerHub</span>
+            </div>
+            <div class="app-title-pills">
+              <span class="app-mini-pill hide-sm" data-i18n="mock_online">ОНЛАЙН: 4 218</span>
+              <span class="app-mini-pill steam">
+                <span class="status-dot"></span>
+                <span data-i18n="mock_steam">СТИМ ПОДКЛЮЧЁН</span>
+              </span>
+            </div>
+            <div class="app-winctrls" aria-hidden="true">
+              <span class="app-winctrl">−</span>
+              <span class="app-winctrl">□</span>
+              <span class="app-winctrl">×</span>
+            </div>
+          </div>
+
+          <div class="app-tabs" role="tablist">
+            <button type="button" class="app-tab active" data-mock-tab="servers" data-i18n="mock_tab_servers">Серверы</button>
+            <button type="button" class="app-tab" data-mock-tab="mods" data-i18n="mock_tab_mods">Моды</button>
+            <button type="button" class="app-tab" data-mock-tab="discord" data-i18n="mock_tab_discord">Discord</button>
+          </div>
+
+          <div class="app-content">
+            <!-- Pane 1: Servers -->
+            <div class="mock-pane active" data-mock-pane="servers">
+              <div class="mock-toolbar">
+                <input
+                  id="mock-server-search"
+                  type="text"
+                  class="mock-search"
+                  data-i18n-placeholder="mock_search_ph"
+                  placeholder="Поиск сервера или карты..."
+                />
+                <span class="pill pill-green" style="font-size:10px;padding:4px 8px;">A2S LIVE</span>
+              </div>
+
+              <div class="mock-table">
+                <div class="mock-thead">
+                  <span data-i18n="mock_col_server">Сервер</span>
+                  <span data-i18n="mock_col_players">Игроки</span>
+                  <span class="mock-col-ping" data-i18n="mock_col_ping">Пинг</span>
+                  <span style="text-align:right;" data-i18n="mock_col_action">Действие</span>
+                </div>
+
+                <div class="mock-row" data-mock-server-row>
+                  <div class="mock-srv-name">
+                    <span class="mock-srv-title">[RU] Chernarus Survival | Vanilla+ | 1PP</span>
+                    <span class="mock-srv-sub">ChernarusPlus • 14 mods • 14:20</span>
+                  </div>
+                  <span style="color:#edf1f7;font-weight:600;">94 / 100</span>
+                  <span class="mock-ping mock-col-ping">24 ms</span>
+                  <div class="mock-actions">
+                    <span class="mock-badge-sub" data-i18n="mock_sub">ПОДПИСАН</span>
+                    <span class="mock-play-btn" data-i18n="mock_play">ИГРАТЬ</span>
+                  </div>
+                </div>
+
+                <div class="mock-row" data-mock-server-row>
+                  <div class="mock-srv-name">
+                    <span class="mock-srv-title">EU Namalsk Hardcore | Frostline | Organic RP</span>
+                    <span class="mock-srv-sub">Namalsk • 9 mods • 08:45</span>
+                  </div>
+                  <span style="color:#edf1f7;font-weight:600;">60 / 60</span>
+                  <span class="mock-ping mock-col-ping">38 ms</span>
+                  <div class="mock-actions">
+                    <span class="mock-badge-sub" data-i18n="mock_sub">ПОДПИСАН</span>
+                    <span class="mock-play-btn" data-i18n="mock_play">ИГРАТЬ</span>
+                  </div>
+                </div>
+
+                <div class="mock-row" data-mock-server-row>
+                  <div class="mock-srv-name">
+                    <span class="mock-srv-title">DeerIsle Modded PvP | Traders | Helis</span>
+                    <span class="mock-srv-sub">DeerIsle • 28 mods • 11:10</span>
+                  </div>
+                  <span style="color:#edf1f7;font-weight:600;">71 / 80</span>
+                  <span class="mock-ping med mock-col-ping">64 ms</span>
+                  <div class="mock-actions">
+                    <span class="mock-play-btn" data-i18n="mock_play">ИГРАТЬ</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Pane 2: Mods & Unused Cleanup -->
+            <div class="mock-pane" data-mock-pane="mods">
+              <div class="mock-toolbar">
+                <span style="font-size:11px;color:#939dac;" data-i18n="mock_mods_count">
+                  Установлено модов: 120 • Используются: 53 • Лишних: 67
+                </span>
+                <span class="btn btn-danger-outline btn-sm" style="padding:4px 9px;font-size:10px;pointer-events:none;" data-i18n="mock_cleanup_btn">
+                  ОЧИСТИТЬ НЕИСПОЛЬЗУЕМЫЕ
+                </span>
+              </div>
+
+              <div class="mock-table">
+                <div class="mock-thead" style="grid-template-columns:1.8fr 0.7fr 1fr;">
+                  <span data-i18n="mock_mod_col">Мод Steam Workshop</span>
+                  <span data-i18n="mock_mod_size">Размер</span>
+                  <span style="text-align:right;" data-i18n="mock_mod_state">Статус</span>
+                </div>
+                <div class="mock-row" style="grid-template-columns:1.8fr 0.7fr 1fr;">
+                  <div class="mock-srv-name">
+                    <span class="mock-srv-title">@CF (Community Framework)</span>
+                    <span class="mock-srv-sub">ID 1559212036 • Chernarus, Namalsk</span>
+                  </div>
+                  <span style="color:#c6d0df;">4.2 MB</span>
+                  <div class="mock-actions">
+                    <span class="mock-badge-sub" data-i18n="mock_kept">В ПОДПИСКЕ</span>
+                  </div>
+                </div>
+                <div class="mock-row" style="grid-template-columns:1.8fr 0.7fr 1fr;">
+                  <div class="mock-srv-name">
+                    <span class="mock-srv-title">@OldServerPack_2025</span>
+                    <span class="mock-srv-sub">ID 2918442105 • 0 servers</span>
+                  </div>
+                  <span style="color:#c6d0df;">1.84 GB</span>
+                  <div class="mock-actions">
+                    <span class="mock-badge-unused" data-i18n="mock_unused">НЕ ИСПОЛЬЗУЕТСЯ</span>
+                  </div>
+                </div>
+                <div class="mock-row" style="grid-template-columns:1.8fr 0.7fr 1fr;">
+                  <div class="mock-srv-name">
+                    <span class="mock-srv-title">@UnusedHeliPack</span>
+                    <span class="mock-srv-sub">ID 2471982041 • 0 servers</span>
+                  </div>
+                  <span style="color:#c6d0df;">640 MB</span>
+                  <div class="mock-actions">
+                    <span class="mock-badge-unused" data-i18n="mock_unused">НЕ ИСПОЛЬЗУЕТСЯ</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Pane 3: Discord Auto-Discovery -->
+            <div class="mock-pane" data-mock-pane="discord">
+              <div class="recessed-box" style="display:grid;gap:10px;">
+                <div style="font-size:13px;font-weight:700;color:#f2f6fc;" data-i18n="mock_discord_title">
+                  Автоматическое определение Discord сервера
+                </div>
+                <div style="font-size:12px;color:#939dac;" data-i18n="mock_discord_sub">
+                  Лаунчер находит ссылку из Steam Workshop, mod.cpp и названия сервера автоматически.
+                </div>
+                <div class="code-line" style="font-size:12px;">
+                  <span>[DayZServerHub] https://discord.gg/your_server</span>
+                  <span class="pill pill-green" style="font-size:9.5px;padding:2px 7px;">AUTO</span>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <span class="pill">Steam Workshop</span>
+                  <span class="pill">mod.cpp / meta.cpp</span>
+                  <span class="pill">Server Name</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="app-statusbar">
+            <span data-i18n="mock_status_left">Серверов: 4 218 • Подписок: 3</span>
+            <span class="app-update-inline">
+              <span class="mini-progress"><span></span></span>
+              <span data-i18n="mock_status_right">Обновлено до актуальной версии</span>
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features Section -->
+    <section id="features" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="section-kicker" data-i18n="feat_kicker">Возможности</span>
+            <h2 class="section-title" data-i18n="feat_title">Сделано для игроков и владельцев серверов DayZ</h2>
+            <p class="section-sub" data-i18n="feat_sub">
+              Никаких лишних обёрток и браузеров — чистый десктопный интерфейс с прямым доступом к Steamworks SDK.
+            </p>
+          </div>
+        </div>
+
+        <div class="features-grid">
+          <article class="card">
+            <div class="feature-icon">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <circle cx="10" cy="10" r="7.5" stroke="#7ac9a7" stroke-width="1.6"/>
+                <path d="M6.8 10.4L9 12.6L13.5 7.8" stroke="#7ac9a7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <h3 data-i18n="f1_t">Нативный Steamworks SDK</h3>
+            <p data-i18n="f1_d">Прямая работа с ISteamUGC (AppID 221100): установка, обновление и отписка от модов с прогрессом в реальном времени и плавной передачей сессии при запуске игры.</p>
+          </article>
+
+          <article class="card">
+            <div class="feature-icon">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M5 3.2H15C15.6 3.2 16 3.6 16 4.2V17L10 13.4L4 17V4.2C4 3.6 4.4 3.2 5 3.2Z" stroke="#38d389" stroke-width="1.6" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <h3 data-i18n="f2_t">Умные подписки на серверы</h3>
+            <p data-i18n="f2_d">Подписывайтесь на любимые серверы и отслеживайте их моды. При отписке лаунчер проверяет пересечения со всеми остальными подписками.</p>
+          </article>
+
+          <article class="card">
+            <div class="feature-icon">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M3.5 5.5H16.5M7.8 5.5V3.9C7.8 3.3 8.3 2.8 8.9 2.8H11.1C11.7 2.8 12.2 3.3 12.2 3.9V5.5M5.3 5.5L6 15.8C6.1 16.5 6.7 17.1 7.4 17.1H12.6C13.3 17.1 13.9 16.5 14 15.8L14.7 5.5" stroke="#d2959e" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <h3 data-i18n="f3_t">Очистка неиспользуемых модов</h3>
+            <p data-i18n="f3_d">Кнопка в разделе «Моды» находит все моды вне ваших подписок и предлагает безопасный предпросмотр: «Только отписаться» или «Отписаться и удалить».</p>
+          </article>
+
+          <article class="card">
+            <div class="feature-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#dce4f0" d="M19.27 5.33C17.94 4.71 16.5 4.26 15 4a.09.09 0 0 0-.07.03c-.18.33-.39.76-.53 1.09a16.09 16.09 0 0 0-4.8 0c-.14-.34-.35-.76-.54-1.09-.01-.02-.04-.03-.07-.03-1.5.26-2.93.71-4.27 1.33-.01 0-.02.01-.03.02-2.72 4.07-3.47 8.03-3.1 11.95 0 .02.01.04.03.05 1.8 1.32 3.53 2.12 5.24 2.65.03.01.06 0 .07-.02.4-.55.76-1.13 1.07-1.74.02-.04 0-.08-.04-.09-.57-.22-1.11-.48-1.64-.78-.04-.02-.04-.08-.01-.11.11-.08.22-.17.33-.25.02-.02.05-.02.07-.01 3.44 1.57 7.15 1.57 10.55 0 .02-.01.05-.01.07.01.11.09.22.17.33.26.04.03.04.09-.01.11-.52.31-1.07.56-1.64.78-.04.01-.05.06-.04.09.32.61.68 1.19 1.07 1.74.03.01.06.02.09.01 1.72-.53 3.45-1.33 5.25-2.65.02-.01.03-.03.03-.05.44-4.53-.73-8.46-3.1-11.95-.01-.01-.02-.02-.04-.02zM8.52 14.91c-1.03 0-1.89-.95-1.89-2.12s.84-2.12 1.89-2.12c1.06 0 1.9.96 1.89 2.12 0 1.17-.84 2.12-1.89 2.12zm6.97 0c-1.03 0-1.89-.95-1.89-2.12s.84-2.12 1.89-2.12c1.06 0 1.9.96 1.89 2.12 0 1.17-.83 2.12-1.89 2.12z"/>
+              </svg>
+            </div>
+            <h3 data-i18n="f4_t">Автопоиск Discord серверов</h3>
+            <p data-i18n="f4_d">Кнопка Discord в каждой строке сервера: автоопределение из описаний модов Steam Workshop, mod.cpp / meta.cpp и названия сервера + ручное редактирование.</p>
+          </article>
+
+          <article class="card">
+            <div class="feature-icon">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <circle cx="10" cy="10" r="7.5" stroke="#c9a45a" stroke-width="1.5"/>
+                <ellipse cx="10" cy="10" rx="3.4" ry="7.5" stroke="#c9a45a" stroke-width="1.4"/>
+                <path d="M3 10H17" stroke="#c9a45a" stroke-width="1.4"/>
+              </svg>
+            </div>
+            <h3 data-i18n="f5_t">8 языков интерфейса</h3>
+            <p data-i18n="f5_d">Мгновенное переключение между Русским, English, Українською, Deutsch, Français, Español, Polski и 简体中文 без перезапуска приложения.</p>
+          </article>
+
+          <article class="card">
+            <div class="feature-icon">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M10 3.2V12.5M10 12.5L6.2 8.7M10 12.5L13.8 8.7M3.5 16H16.5" stroke="#dce4f0" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <h3 data-i18n="f6_t">Автообновление + SHA-256</h3>
+            <p data-i18n="f6_d">Проверка GitHub Releases при запуске с полоской прогресса внизу окна и автоматическая установка новой версии с проверкой контрольной суммы.</p>
+          </article>
+        </div>
+
+        <div class="lang-strip">
+          <span style="font-size:13px;color:#939dac;font-weight:600;" data-i18n="lang_strip_label">Поддерживаемые языки интерфейса:</span>
+          <div class="lang-tags">
+            <span class="lang-tag">Русский</span>
+            <span class="lang-tag">English</span>
+            <span class="lang-tag">Українська</span>
+            <span class="lang-tag">Deutsch</span>
+            <span class="lang-tag">Français</span>
+            <span class="lang-tag">Español</span>
+            <span class="lang-tag">Polski</span>
+            <span class="lang-tag">简体中文</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- For Server Owners Section -->
+    <section id="server-owners" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="section-kicker" data-i18n="owner_kicker">Для владельцев серверов</span>
+            <h2 class="section-title" data-i18n="owner_title">Автоматическая кнопка Discord для вашего сервера</h2>
+            <p class="section-sub" data-i18n="owner_sub">
+              Добавьте одну строку в описание любого мода вашего сервера в Steam Workshop (или в mod.cpp / meta.cpp) — и ссылка на ваш Discord появится у всех игроков DayZServerHub автоматически.
+            </p>
+          </div>
+        </div>
+
+        <div class="owner-grid">
+          <div class="card">
+            <h3 style="margin-bottom:14px;" data-i18n="owner_card1_t">Генератор тега для Steam Workshop</h3>
+            <div class="owner-input-row">
+              <input
+                id="owner-discord-input"
+                type="text"
+                class="app-input"
+                data-i18n-placeholder="owner_input_ph"
+                placeholder="Вставьте ссылку, например https://discord.gg/your_invite"
+              />
+              <button type="button" id="owner-copy-btn" class="btn btn-emerald" data-i18n="owner_copy_btn">
+                Копировать тег
+              </button>
+            </div>
+            <div class="code-line">
+              <code id="owner-tag-output">[DayZServerHub] https://discord.gg/your_invite</code>
+            </div>
+            <p style="margin-top:12px;font-size:12.5px;color:#848e9f;" data-i18n="owner_hint">
+              Вставьте эту строку в описание серверного модпака в Steam Workshop — даже до скачивания модов игроками лаунчер подхватит ссылку.
+            </p>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-bottom:14px;" data-i18n="owner_card2_t">Все поддерживаемые форматы</h3>
+            <ul class="alt-list">
+              <li>
+                <span data-i18n="owner_alt_1">В описании мода Steam Workshop или метаданных:</span><br />
+                <code>[DayZServerHub] https://discord.gg/your_invite</code><br />
+                <code>DayZServerHub: https://discord.gg/your_invite</code>
+              </li>
+              <li>
+                <span data-i18n="owner_alt_2">В файле mod.cpp / meta.cpp вашего серверного пака:</span><br />
+                <code>dayzserverhub_discord = "https://discord.gg/your_invite";</code>
+              </li>
+              <li>
+                <span data-i18n="owner_alt_3">Поле action внутри ServerPack / ModPack:</span><br />
+                <code>action = "https://discord.gg/your_invite";</code>
+              </li>
+              <li data-i18n="owner_alt_4">Или прямо в названии сервера: discord.gg/ваш_код</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download Section -->
+    <section id="download" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="section-kicker" data-i18n="dl_kicker">Загрузка</span>
+            <h2 class="section-title" data-i18n="dl_title">Скачать DayZServerHub для Windows</h2>
+            <p class="section-sub" data-i18n="dl_sub">
+              Ссылки обновляются автоматически из последнего релиза GitHub Releases.
+            </p>
+          </div>
+        </div>
+
+        <div class="download-grid">
+          <div class="card dl-card recommended">
+            <div>
+              <div class="dl-top">
+                <h3 style="margin:0;font-size:18px;" data-i18n="dl_inst_title">Установщик Windows (Setup)</h3>
+                <span class="pill pill-green" data-i18n="dl_rec_badge">РЕКОМЕНДУЕТСЯ</span>
+              </div>
+              <p style="margin-top:10px;" data-i18n="dl_inst_desc">
+                Официальный установщик Inno Setup: создаёт ярлыки в «Пуск» и на рабочем столе, поддерживает обновление поверх старой версии с сохранением всех настроек и подписок.
+              </p>
+            </div>
+            <div style="display:grid;gap:12px;">
+              <div class="dl-meta-row">
+                <span><span data-i18n="meta_version">Версия:</span> <strong data-version>v1.0.3</strong></span>
+                <span><span data-i18n="meta_size">Размер:</span> <strong id="installer-size">50.0 MB</strong></span>
+                <span>Windows 10 / 11 (x64)</span>
+              </div>
+              <a
+                id="card-dl-installer"
+                href="https://github.com/lllPredatorlll/DayZServerHub/releases/latest"
+                class="btn btn-emerald btn-lg"
+              >
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M8 2.3V10.4M8 10.4L4.7 7.1M8 10.4L11.3 7.1M2.5 13.3H13.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span class="btn-label">Скачать установщик (v1.0.3)</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="card dl-card">
+            <div>
+              <div class="dl-top">
+                <h3 style="margin:0;font-size:18px;" data-i18n="dl_port_title">Портативный DayZServerHub.exe</h3>
+                <span class="pill" data-i18n="dl_port_badge">PORTABLE</span>
+              </div>
+              <p style="margin-top:10px;" data-i18n="dl_port_desc">
+                Один автономный исполняемый файл без установки. Подходит для запуска из любой папки; встроенное автообновление также поддерживается.
+              </p>
+            </div>
+            <div style="display:grid;gap:12px;">
+              <div class="dl-meta-row">
+                <span><span data-i18n="meta_version">Версия:</span> <strong data-version>v1.0.3</strong></span>
+                <span><span data-i18n="meta_size">Размер:</span> <strong id="portable-size">48.4 MB</strong></span>
+              </div>
+              <a
+                id="card-dl-portable"
+                href="https://github.com/lllPredatorlll/DayZServerHub/releases/latest"
+                class="btn btn-primary btn-lg"
+              >
+                <span class="btn-label">Скачать Portable .exe (v1.0.3)</span>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <div class="release-notes">
+          <div class="release-notes-head">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <strong style="font-size:14px;color:#edf1f7;" data-i18n="dl_notes_title">Что нового в релизе</strong>
+              <span class="pill" data-version>v1.0.3</span>
+            </div>
+            <a
+              id="release-gh-link"
+              href="https://github.com/lllPredatorlll/DayZServerHub/releases/latest"
+              target="_blank"
+              rel="noopener noreferrer"
+              style="font-size:13px;color:#7ac9a7;font-weight:600;"
+              data-i18n="dl_github_link"
+            >
+              Открыть на GitHub →
+            </a>
+          </div>
+          <pre id="release-notes-body" class="release-notes-body"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ Section -->
+    <section id="faq" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="section-kicker" data-i18n="faq_kicker">Вопросы и ответы</span>
+            <h2 class="section-title" data-i18n="faq_title">Частые вопросы (FAQ)</h2>
+          </div>
+        </div>
+
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary data-i18n="faq1_q">Нужен ли запущенный Steam для работы лаунчера?</summary>
+            <div class="faq-answer" data-i18n="faq1_a"></div>
+          </details>
+
+          <details class="faq-item">
+            <summary data-i18n="faq2_q">Как работает кнопка «Очистить неиспользуемые» в разделе «Моды»?</summary>
+            <div class="faq-answer" data-i18n="faq2_a"></div>
+          </details>
+
+          <details class="faq-item">
+            <summary data-i18n="faq3_q">Как обновляется DayZServerHub?</summary>
+            <div class="faq-answer" data-i18n="faq3_a"></div>
+          </details>
+
+          <details class="faq-item">
+            <summary data-i18n="faq4_q">Сохранятся ли мои настройки и подписки при обновлении?</summary>
+            <div class="faq-answer" data-i18n="faq4_a"></div>
+          </details>
+
+          <details class="faq-item">
+            <summary data-i18n="faq5_q">Можно ли использовать приложение бесплатно?</summary>
+            <div class="faq-answer" data-i18n="faq5_a"></div>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-left">
+        <div class="brand">
+          <img src="./favicon.svg" alt="DayZServerHub" class="brand-logo" />
+          <span class="brand-name">DayZServerHub</span>
+        </div>
+        <span class="footer-copy" data-i18n="footer_rights">© 2026 MoDiE Software (MoDiE) • Все права защищены</span>
+      </div>
+
+      <div class="footer-links">
+        <a href="https://github.com/lllPredatorlll/DayZServerHub" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/lllPredatorlll/DayZServerHub/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://discord.com/channels/1578883127013679204" target="_blank" rel="noopener noreferrer">Discord</a>
+        <a href="https://github.com/lllPredatorlll/DayZServerHub/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" data-i18n="footer_license">Лицензия</a>
+      </div>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
