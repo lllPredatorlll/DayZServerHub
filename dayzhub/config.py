@@ -167,9 +167,24 @@ def load_settings() -> LauncherSettings:
     if CONFIG_FILE.is_file():
         try:
             raw = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
-            valid_fields = set(asdict(settings).keys())
-            filtered = {k: v for k, v in raw.items() if k in valid_fields}
-            settings = LauncherSettings(**filtered)
+            if isinstance(raw, dict):
+                # Seamlessly migrate legacy subscribed_servers -> downloaded_servers
+                legacy_subs = raw.get("subscribed_servers")
+                if isinstance(legacy_subs, dict) and legacy_subs:
+                    merged = dict(legacy_subs)
+                    if isinstance(raw.get("downloaded_servers"), dict):
+                        merged.update(raw["downloaded_servers"])
+                    raw["downloaded_servers"] = merged
+                # Migrate legacy filter key subscribed_only -> downloaded_only
+                raw_filters = raw.get("filters")
+                if isinstance(raw_filters, dict) and "subscribed_only" in raw_filters:
+                    if "downloaded_only" not in raw_filters:
+                        raw_filters["downloaded_only"] = bool(raw_filters["subscribed_only"])
+                    raw_filters.pop("subscribed_only", None)
+
+                valid_fields = set(asdict(settings).keys())
+                filtered = {k: v for k, v in raw.items() if k in valid_fields}
+                settings = LauncherSettings(**filtered)
         except Exception:
             settings = LauncherSettings()
 

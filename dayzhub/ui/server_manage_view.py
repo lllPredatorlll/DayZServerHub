@@ -42,10 +42,11 @@ from dayzhub.services.server_discord import (
 )
 from dayzhub.services.server_fetcher import SingleServerA2SWorker, extract_discord_url
 from dayzhub.services.server_subscriptions import (
-    UnsubscribePlan,
-    analyze_server_unsubscribe,
-    build_subscription_record,
-    sync_subscriptions_with_live_servers,
+    RemoveServerPlan,
+    analyze_server_removal,
+    build_downloaded_server_record,
+    mark_server_downloaded,
+    sync_downloaded_servers_with_live,
 )
 from dayzhub.services.steam_workshop import (
     STATE_DOWNLOADING,
@@ -57,20 +58,20 @@ from dayzhub.services.steam_workshop import (
 )
 from dayzhub.ui.dialogs import (
     ModernMessageDialog,
+    RemoveDownloadedServerDialog,
     ServerDiscordDialog,
-    UnsubscribeServerDialog,
 )
 from dayzhub.ui.theme import svg_icon
 
 
 class ServerManageView(QWidget):
-    """In-window Server Management page with Discord link, server subscriptions, A2S query & mod controls."""
+    """In-window Server Management page with Discord link, downloaded servers, A2S query & mod controls."""
 
     back_requested = Signal()
     play_requested = Signal(ServerInfo)
     server_updated = Signal(ServerInfo)
     mods_changed = Signal()
-    subscription_changed = Signal()
+    downloaded_changed = Signal()
 
     def __init__(
         self,
@@ -133,13 +134,13 @@ class ServerManageView(QWidget):
         self.btn_discord.customContextMenuRequested.connect(lambda _pos: self._open_discord_dialog())
         top_bar.addWidget(self.btn_discord)
 
-        self.btn_subscribe = QPushButton(self)
-        self.btn_subscribe.setProperty("class", "FlatOutlineBtn")
-        self.btn_subscribe.setIcon(svg_icon("bookmark", 14))
-        self.btn_subscribe.setIconSize(QSize(14, 14))
-        self.btn_subscribe.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_subscribe.clicked.connect(self._on_subscribe_clicked)
-        top_bar.addWidget(self.btn_subscribe)
+        self.btn_download_server = QPushButton(self)
+        self.btn_download_server.setProperty("class", "FlatOutlineBtn")
+        self.btn_download_server.setIcon(svg_icon("download", 14))
+        self.btn_download_server.setIconSize(QSize(14, 14))
+        self.btn_download_server.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_download_server.clicked.connect(self._on_download_server_clicked)
+        top_bar.addWidget(self.btn_download_server)
 
         self.btn_copy = QPushButton(self)
         self.btn_copy.setProperty("class", "FlatOutlineBtn")
@@ -313,7 +314,7 @@ class ServerManageView(QWidget):
             persp += f" • {self._tr.tr('password_protected')}"
         self.val_persp.setText(persp)
         self._update_discord_button()
-        self._update_subscribe_button()
+        self._update_download_button()
 
     def _populate_mods(self) -> None:
         self._mod_rows.clear()
@@ -606,7 +607,7 @@ class ServerManageView(QWidget):
             )
             self.lbl_mod_status.setVisible(True)
 
-    def _start_native_downloads(self, wids: List[str]) -> None:
+    def _start_native_downloads(self, wids: List[str]) -> List[str]:
         dayz_path = self._settings.dayz_path if self._settings else ""
         if self._steam is None or not self._steam.ensure_connected(dayz_path):
             ModernMessageDialog.show_info(
@@ -616,11 +617,11 @@ class ServerManageView(QWidget):
                 self._tr,
                 self._settings,
             )
-            return
+            return []
 
         started = self._steam.subscribe_and_download(wids, high_priority=True)
         if not started:
-            return
+            return []
 
         started_set = set(started)
         for row in self._mod_rows:
@@ -632,6 +633,7 @@ class ServerManageView(QWidget):
         self.lbl_mod_status.setText(self._tr.tr("mod_download_started_bar", count=len(started)))
         self.lbl_mod_status.setStyleSheet("color: #C6D0DF; font-size: 11.5px;")
         self.lbl_mod_status.setVisible(True)
+        return started
 
     def _on_steam_download_progress(
         self, wid: str, state: int, dl_bytes: int, total_bytes: int
@@ -659,6 +661,15 @@ class ServerManageView(QWidget):
                     row["btn_update"].style().unpolish(row["btn_update"])
                     row["btn_update"].style().polish(row["btn_update"])
                     self.mods_changed.emit()
+                    if (
+                        self._server is not None
+                        and self._mod_rows
+                        and all(r["is_installed"] and not r["outdated"] for r in self._mod_rows)
+                    ):
+                        if mark_server_downloaded(self._settings, self._server):
+                            save_settings(self._settings)
+                            self._update_download_button()
+                            self.downloaded_changed.emit()
                 else:
                     row["status_item"].setText(self._tr.tr("mod_check_error"))
                     row["status_item"].setForeground(QColor("#FF6B81"))
@@ -744,8 +755,8 @@ class ServerManageView(QWidget):
         if not self._server.discord_url:
             self._server.discord_url = url
             self._discord_source = source
-            if self._server.address in self._settings.subscribed_servers:
-                self._settings.subscribed_servers[self._server.address] = build_subscription_record(
+            if self._server.address in self._settings.downloaded_servers:
+                self._settings.downloaded_servers[self._server.address] = build_downloaded_server_record(
                     self._server
                 )
                 save_settings(self._settings)
@@ -782,97 +793,120 @@ class ServerManageView(QWidget):
         if dlg.open_after_save and dlg.result_url:
             webbrowser.open(dlg.result_url)
 
-    # ===== Server Subscription & Overlap-Aware Unsubscribe =====
+    # ===== Downloaded Server & Overlap-Aware Removal =====
 
-    def _is_subscribed(self) -> bool:
+    def _is_downloaded(self) -> bool:
         return (
             self._server is not None
-            and self._server.address in self._settings.subscribed_servers
+            and self._server.address in self._settings.downloaded_servers
         )
 
-    def _update_subscribe_button(self) -> None:
-        is_sub = self._is_subscribed()
-        cls = "SubscribedBtn" if is_sub else "FlatOutlineBtn"
-        if self.btn_subscribe.property("class") != cls:
-            self.btn_subscribe.setProperty("class", cls)
-            self.btn_subscribe.style().unpolish(self.btn_subscribe)
-            self.btn_subscribe.style().polish(self.btn_subscribe)
-        self.btn_subscribe.setIcon(svg_icon("bookmark_check" if is_sub else "bookmark", 14))
-        self.btn_subscribe.setText(
-            self._tr.tr("btn_unsubscribe_server" if is_sub else "btn_subscribe_server")
+    def refresh_downloaded_state(self) -> None:
+        """Refresh the download/remove server button if downloaded state changed externally."""
+        self._update_download_button()
+
+    def _update_download_button(self) -> None:
+        is_dl = self._is_downloaded()
+        cls = "SubscribedBtn" if is_dl else "FlatOutlineBtn"
+        if self.btn_download_server.property("class") != cls:
+            self.btn_download_server.setProperty("class", cls)
+            self.btn_download_server.style().unpolish(self.btn_download_server)
+            self.btn_download_server.style().polish(self.btn_download_server)
+        self.btn_download_server.setIcon(svg_icon("download_check" if is_dl else "download", 14))
+        self.btn_download_server.setText(
+            self._tr.tr("btn_remove_downloaded" if is_dl else "btn_download_server")
         )
-        self.btn_subscribe.setToolTip(
-            self._tr.tr("tip_unsubscribe_server" if is_sub else "tip_subscribe_server")
+        self.btn_download_server.setToolTip(
+            self._tr.tr("tip_remove_downloaded" if is_dl else "tip_download_server")
         )
 
-    def _build_unsubscribe_plan(self, rescan: bool = False) -> UnsubscribePlan:
+    def _build_remove_plan(self, rescan: bool = False) -> RemoveServerPlan:
         assert self._server is not None
         if rescan and self._rescan_mods_provider is not None:
             self._installed_mods = list(self._rescan_mods_provider())
         live_list = self._live_servers_provider() if self._live_servers_provider else []
         if live_list:
-            if sync_subscriptions_with_live_servers(self._settings, live_list):
+            if sync_downloaded_servers_with_live(self._settings, live_list):
                 save_settings(self._settings)
         live_by_addr = {s.address: s for s in live_list}
         live_by_addr[self._server.address] = self._server
-        return analyze_server_unsubscribe(
+        return analyze_server_removal(
             target_address=self._server.address,
             target_server=self._server,
-            subscribed_servers=self._settings.subscribed_servers,
+            downloaded_servers=self._settings.downloaded_servers,
             installed_mods=self._installed_mods,
             live_servers_by_addr=live_by_addr,
         )
 
-    def _on_subscribe_clicked(self) -> None:
+    def _on_download_server_clicked(self) -> None:
         if self._server is None:
             return
-        if not self._is_subscribed():
-            self._subscribe_current_server()
+        if not self._is_downloaded():
+            self._download_current_server()
         else:
-            self._unsubscribe_current_server()
+            self._remove_downloaded_server()
 
-    def _subscribe_current_server(self) -> None:
+    def _download_current_server(self) -> None:
         if self._server is None:
             return
-        self._settings.subscribed_servers[self._server.address] = build_subscription_record(
-            self._server
-        )
+        pending_wids = [
+            r["wid"] for r in self._mod_rows if r["wid"] and (not r["is_installed"] or r["outdated"])
+        ]
+        if pending_wids:
+            started = self._start_native_downloads(pending_wids)
+            if not started:
+                return
+            mark_server_downloaded(self._settings, self._server)
+            save_settings(self._settings)
+            self._update_download_button()
+            self.lbl_mod_status.setText(
+                self._tr.tr(
+                    "status_downloading_server",
+                    server=self._server.name,
+                    count=len(started),
+                )
+            )
+            self.lbl_mod_status.setVisible(True)
+            self.downloaded_changed.emit()
+            return
+
+        mark_server_downloaded(self._settings, self._server)
         save_settings(self._settings)
-        self._update_subscribe_button()
+        self._update_download_button()
         self.lbl_mod_status.setText(
             self._tr.tr(
-                "status_subscribed_server",
+                "status_downloaded_server",
                 server=self._server.name,
                 mods=max(len(self._server.mods), len(self._server.mod_ids)),
             )
         )
         self.lbl_mod_status.setVisible(True)
-        self.subscription_changed.emit()
+        self.downloaded_changed.emit()
 
-    def _unsubscribe_current_server(self) -> None:
+    def _remove_downloaded_server(self) -> None:
         if self._server is None:
             return
         srv = self._server
-        plan = self._build_unsubscribe_plan(rescan=False)
-        dlg = UnsubscribeServerDialog(
+        plan = self._build_remove_plan(rescan=False)
+        dlg = RemoveDownloadedServerDialog(
             plan=plan,
             tr=self._tr,
-            recheck_fn=lambda: self._build_unsubscribe_plan(rescan=True),
+            recheck_fn=lambda: self._build_remove_plan(rescan=True),
             settings=self._settings,
             parent=self.window(),
         )
-        if dlg.exec() != UnsubscribeServerDialog.DialogCode.Accepted:
+        if dlg.exec() != RemoveDownloadedServerDialog.DialogCode.Accepted:
             return
-        if dlg.chosen_action == UnsubscribeServerDialog.ACTION_CANCEL:
+        if dlg.chosen_action == RemoveDownloadedServerDialog.ACTION_CANCEL:
             return
 
-        # Remove server from subscriptions
-        self._settings.subscribed_servers.pop(srv.address, None)
+        # Remove server from downloaded list
+        self._settings.downloaded_servers.pop(srv.address, None)
         save_settings(self._settings)
-        self._update_subscribe_button()
-        self.subscription_changed.emit()
+        self._update_download_button()
+        self.downloaded_changed.emit()
 
-        if dlg.chosen_action == UnsubscribeServerDialog.ACTION_UNSUB_ONLY:
+        if dlg.chosen_action == RemoveDownloadedServerDialog.ACTION_REMOVE_ONLY:
             ModernMessageDialog.show_info(
                 self.window(),
                 self._tr.tr("dlg_unsub_srv_title"),
@@ -882,7 +916,7 @@ class ServerManageView(QWidget):
             )
             return
 
-        # ACTION_UNSUB_AND_DELETE: unsubscribe & delete ONLY selected non-overlapping mods
+        # ACTION_REMOVE_AND_DELETE: unsubscribe & delete ONLY selected non-overlapping mods
         selected = dlg.selected_mods_to_delete()
         wids_to_unsub = [m.mod_id for m in selected if m.mod_id]
         if wids_to_unsub and self._steam is not None:
@@ -966,9 +1000,9 @@ class ServerManageView(QWidget):
             self._server.mod_ids = [m[1] for m in res.mods]
             self._server.modded = True
 
-        # Keep cached subscription snapshot in sync if this server is subscribed
-        if self._server.address in self._settings.subscribed_servers:
-            self._settings.subscribed_servers[self._server.address] = build_subscription_record(
+        # Keep cached downloaded-server snapshot in sync if this server is downloaded
+        if self._server.address in self._settings.downloaded_servers:
+            self._settings.downloaded_servers[self._server.address] = build_downloaded_server_record(
                 self._server
             )
             save_settings(self._settings)
@@ -1013,7 +1047,7 @@ class ServerManageView(QWidget):
         self.btn_a2s.setText(tr.tr("dlg_refresh_a2s"))
         self.btn_play.setText(tr.tr("dlg_play"))
         self._update_discord_button()
-        self._update_subscribe_button()
+        self._update_download_button()
 
         self.k_addr.setText(f"{tr.tr('label_address')}:")
         self.k_qport.setText(f"{tr.tr('label_query_port')}:")

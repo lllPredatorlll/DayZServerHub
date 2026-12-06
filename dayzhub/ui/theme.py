@@ -201,6 +201,21 @@ SVG_ICONS: Dict[str, str] = {
         'stroke-linecap="round" stroke-linejoin="round"/>'
         "</svg>"
     ),
+    "download": (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">'
+        '<path d="M8 2.3 V10.2 M8 10.2 L4.8 7.0 M8 10.2 L11.2 7.0" fill="none" stroke="#DCE4F0" '
+        'stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>'
+        '<path d="M2.8 11.4 V12.5 C2.8 13.0 3.2 13.4 3.7 13.4 H12.3 C12.8 13.4 13.2 13.0 13.2 12.5 V11.4" '
+        'fill="none" stroke="#9AA5B8" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>'
+        "</svg>"
+    ),
+    "download_check": (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">'
+        '<circle cx="8" cy="8" r="5.8" fill="#173328" stroke="#38D389" stroke-width="1.45"/>'
+        '<path d="M5.3 8.1 L7.1 9.9 L10.8 6.1" fill="none" stroke="#38D389" stroke-width="1.65" '
+        'stroke-linecap="round" stroke-linejoin="round"/>'
+        "</svg>"
+    ),
 }
 
 _PIXMAP_CACHE: Dict[tuple, QPixmap] = {}

@@ -46,8 +46,8 @@ from dayzhub.services.mod_manager import (
 )
 from dayzhub.services.server_fetcher import SingleServerA2SWorker, normalize_discord_url
 from dayzhub.services.server_subscriptions import (
+    RemoveServerPlan,
     SubscribedModAnalysis,
-    UnsubscribePlan,
     UnusedModsPlan,
     format_size_bytes,
 )
@@ -1251,25 +1251,25 @@ class ServerDiscordDialog(ModernDialog):
         self.accept()
 
 
-class UnsubscribeServerDialog(ModernDialog):
-    """Smart server unsubscribe confirmation dialog showing unique (delete) vs shared (keep) mods."""
+class RemoveDownloadedServerDialog(ModernDialog):
+    """Smart downloaded-server removal dialog showing unique (delete) vs shared (keep) mods."""
 
     ACTION_CANCEL = 0
-    ACTION_UNSUB_ONLY = 1
-    ACTION_UNSUB_AND_DELETE = 2
+    ACTION_REMOVE_ONLY = 1
+    ACTION_REMOVE_AND_DELETE = 2
 
     def __init__(
         self,
-        plan: UnsubscribePlan,
+        plan: RemoveServerPlan,
         tr: Translator,
-        recheck_fn: Optional[Callable[[], UnsubscribePlan]] = None,
+        recheck_fn: Optional[Callable[[], RemoveServerPlan]] = None,
         settings: Optional[LauncherSettings] = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(
             title=tr.tr("dlg_unsub_srv_title"),
             settings=settings,
-            geometry_key="unsubscribe_server_dialog",
+            geometry_key="remove_downloaded_server_dialog",
             default_size=(680, 540),
             min_size=(540, 400),
             resizable=True,
@@ -1334,25 +1334,25 @@ class UnsubscribeServerDialog(ModernDialog):
 
         btn_row.addStretch(1)
 
-        self.btn_unsub_only = QPushButton(tr.tr("dlg_unsub_srv_only"), self.body_widget)
-        self.btn_unsub_only.setProperty("class", "FlatOutlineBtn")
-        self.btn_unsub_only.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_unsub_only.clicked.connect(self._on_unsub_only)
-        btn_row.addWidget(self.btn_unsub_only)
+        self.btn_remove_only = QPushButton(tr.tr("dlg_unsub_srv_only"), self.body_widget)
+        self.btn_remove_only.setProperty("class", "FlatOutlineBtn")
+        self.btn_remove_only.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_remove_only.clicked.connect(self._on_remove_only)
+        btn_row.addWidget(self.btn_remove_only)
 
-        self.btn_unsub_delete = QPushButton(self.body_widget)
-        self.btn_unsub_delete.setProperty("class", "DangerOutlineBtn")
-        self.btn_unsub_delete.setIcon(svg_icon("trash", 14))
-        self.btn_unsub_delete.setIconSize(QSize(14, 14))
-        self.btn_unsub_delete.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_unsub_delete.clicked.connect(self._on_unsub_delete)
-        btn_row.addWidget(self.btn_unsub_delete)
+        self.btn_remove_delete = QPushButton(self.body_widget)
+        self.btn_remove_delete.setProperty("class", "DangerOutlineBtn")
+        self.btn_remove_delete.setIcon(svg_icon("trash", 14))
+        self.btn_remove_delete.setIconSize(QSize(14, 14))
+        self.btn_remove_delete.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_remove_delete.clicked.connect(self._on_remove_delete)
+        btn_row.addWidget(self.btn_remove_delete)
 
         self.body_layout.addLayout(btn_row)
 
         self._render_plan(plan)
 
-    def _render_plan(self, plan: UnsubscribePlan) -> None:
+    def _render_plan(self, plan: RemoveServerPlan) -> None:
         self._plan = plan
         self._unique_items.clear()
 
@@ -1360,7 +1360,7 @@ class UnsubscribeServerDialog(ModernDialog):
             self._tr.tr(
                 "dlg_unsub_srv_header",
                 server=plan.target_name,
-                others=plan.other_subscribed_count,
+                others=plan.other_downloaded_count,
             )
         )
         self.lbl_unique_hdr.setText(
@@ -1418,8 +1418,8 @@ class UnsubscribeServerDialog(ModernDialog):
 
     def _update_delete_btn_count(self) -> None:
         selected = len(self.selected_mods_to_delete())
-        self.btn_unsub_delete.setText(self._tr.tr("dlg_unsub_srv_and_delete", count=selected))
-        self.btn_unsub_delete.setEnabled(selected > 0)
+        self.btn_remove_delete.setText(self._tr.tr("dlg_unsub_srv_and_delete", count=selected))
+        self.btn_remove_delete.setEnabled(selected > 0)
 
     def _on_recheck(self) -> None:
         if self._recheck_fn is None:
@@ -1429,23 +1429,23 @@ class UnsubscribeServerDialog(ModernDialog):
         self.lbl_recheck_status.setText(
             self._tr.tr(
                 "dlg_unsub_srv_rechecked",
-                others=fresh_plan.other_subscribed_count,
+                others=fresh_plan.other_downloaded_count,
                 unique=len(fresh_plan.unique_mods),
                 shared=len(fresh_plan.shared_mods),
             )
         )
         self.lbl_recheck_status.setVisible(True)
 
-    def _on_unsub_only(self) -> None:
-        self.chosen_action = self.ACTION_UNSUB_ONLY
+    def _on_remove_only(self) -> None:
+        self.chosen_action = self.ACTION_REMOVE_ONLY
         self.accept()
 
-    def _on_unsub_delete(self) -> None:
-        self.chosen_action = self.ACTION_UNSUB_AND_DELETE
+    def _on_remove_delete(self) -> None:
+        self.chosen_action = self.ACTION_REMOVE_AND_DELETE
         self.accept()
 
     @property
-    def plan(self) -> UnsubscribePlan:
+    def plan(self) -> RemoveServerPlan:
         return self._plan
 
     def selected_mods_to_delete(self) -> List[SubscribedModAnalysis]:
@@ -1583,9 +1583,9 @@ class CleanupUnusedModsDialog(ModernDialog):
         self._unused_items.clear()
 
         self.lbl_header.setText(
-            self._tr.tr("dlg_cleanup_header", servers=plan.subscribed_servers_count)
+            self._tr.tr("dlg_cleanup_header", servers=plan.downloaded_servers_count)
         )
-        self.lbl_no_subs_warn.setVisible(plan.subscribed_servers_count == 0)
+        self.lbl_no_subs_warn.setVisible(plan.downloaded_servers_count == 0)
         self.lbl_unused_hdr.setText(
             self._tr.tr(
                 "dlg_cleanup_unused_hdr",
@@ -1597,8 +1597,8 @@ class CleanupUnusedModsDialog(ModernDialog):
             self._tr.tr("dlg_cleanup_kept_hdr", count=len(plan.kept_mods))
         )
 
-        # When there are 0 subscribed servers, leave unchecked by default for safety
-        default_checked = plan.subscribed_servers_count > 0
+        # When there are 0 downloaded servers, leave unchecked by default for safety
+        default_checked = plan.downloaded_servers_count > 0
 
         self.list_unused.blockSignals(True)
         self.list_unused.clear()
@@ -1674,7 +1674,7 @@ class CleanupUnusedModsDialog(ModernDialog):
         self.lbl_recheck_status.setText(
             self._tr.tr(
                 "dlg_cleanup_rechecked",
-                servers=fresh.subscribed_servers_count,
+                servers=fresh.downloaded_servers_count,
                 unused=len(fresh.unused_mods),
                 kept=len(fresh.kept_mods),
             )
@@ -1747,6 +1747,7 @@ class PreLaunchModCheckDialog(ModernDialog):
         self._auto_launch_delay_ms = max(0, int(auto_launch_delay_ms))
 
         self.should_launch: bool = False
+        self.mods_all_ready: bool = False
         self.server_updated: bool = False
         self.mods_modified: bool = False
 
@@ -1853,7 +1854,7 @@ class PreLaunchModCheckDialog(ModernDialog):
         )
         self.btn_launch_anyway.setProperty("class", "FlatOutlineBtn")
         self.btn_launch_anyway.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_launch_anyway.clicked.connect(self._accept_for_launch)
+        self.btn_launch_anyway.clicked.connect(self._on_launch_anyway)
         self.btn_launch_anyway.setVisible(False)
         btn_row.addWidget(self.btn_launch_anyway)
 
@@ -1934,11 +1935,16 @@ class PreLaunchModCheckDialog(ModernDialog):
         self.should_launch = True
         self.accept()
 
+    def _on_launch_anyway(self) -> None:
+        self.mods_all_ready = False
+        self._accept_for_launch()
+
     def _begin_check(self) -> None:
         if self._cleaned_up:
             return
         self._auto_launch_timer.stop()
         self._stop_workers()
+        self.mods_all_ready = False
         self._active_wids.clear()
         self._finished_ok.clear()
         self._finished_failed.clear()
@@ -2031,6 +2037,7 @@ class PreLaunchModCheckDialog(ModernDialog):
     def _start_mod_check(self) -> None:
         total = max(len(self._server.mods), len(self._server.mod_ids))
         if total == 0:
+            self.mods_all_ready = True
             self._set_progress_state("ok")
             self.progress_bar.setRange(0, 100)
             self.progress_bar.setValue(100)
@@ -2101,6 +2108,7 @@ class PreLaunchModCheckDialog(ModernDialog):
         unresolved_cnt = len(result.unresolved_entries)
 
         if result.is_ready and not api_error:
+            self.mods_all_ready = True
             self._set_progress_state("ok")
             self.progress_bar.setRange(0, 100)
             self.progress_bar.setValue(100)
@@ -2390,6 +2398,7 @@ class PreLaunchModCheckDialog(ModernDialog):
             return
 
         total = len(self._check_result.entries) if self._check_result else len(self._active_wids)
+        self.mods_all_ready = True
         self._set_progress_state("ok")
         self.progress_bar.setRange(0, 100)
         self.progress_bar.setValue(100)

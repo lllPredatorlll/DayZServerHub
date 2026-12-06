@@ -93,7 +93,7 @@ class FilterState:
     version: str = ""
     max_ping: int = 0  # 0 means Any
     favourites_only: bool = False
-    subscribed_only: bool = False
+    downloaded_only: bool = False
     played_on: bool = False
     has_players: bool = False
     hide_password: bool = False
@@ -129,7 +129,7 @@ class LauncherSettings:
     played_on: List[str] = field(default_factory=list)
     hidden: List[str] = field(default_factory=list)
     custom_servers: List[dict] = field(default_factory=list)
-    subscribed_servers: Dict[str, dict] = field(default_factory=dict)  # addr -> server/mod snapshot
+    downloaded_servers: Dict[str, dict] = field(default_factory=dict)  # addr -> server/mod snapshot
     server_discords: Dict[str, str] = field(default_factory=dict)      # addr -> custom discord invite URL
     window_geometries: Dict[str, List[int]] = field(default_factory=dict)  # key -> [w, h] or [x, y, w, h]
     window_maximized: bool = False

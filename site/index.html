@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="google-site-verification" content="EaJQmWn_BTs9fqmgnGNfCMF790wXOe69IHuYdKjwIGk" />
   <title>DayZServerHub — Современный лаунчер DayZ Standalone</title>
-  <meta name="description" content="DayZServerHub — современный бесплатный лаунчер DayZ Standalone для Windows с нативным Steamworks SDK, умными подписками на серверы, очисткой неиспользуемых модов и автообновлением." />
+  <meta name="description" content="DayZServerHub — современный бесплатный лаунчер DayZ Standalone для Windows с нативным Steamworks SDK, автопроверкой модов перед запуском, скачанными серверами, очисткой неиспользуемых модов и автообновлением." />
   <meta name="keywords" content="DayZServerHub, DayZ launcher, DayZ Standalone launcher, DayZ лаунчер, DayZ server browser, Steam Workshop DayZ mods, MoDiE Software" />
   <meta name="robots" content="index, follow" />
   <meta name="theme-color" content="#0B0D11" />
@@ -14,7 +14,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://dayzserverhub.modiesoftware.workers.dev/" />
   <meta property="og:title" content="DayZServerHub — DayZ Standalone Launcher" />
-  <meta property="og:description" content="Нативный Steam Workshop, умные подписки, очистка неиспользуемых модов, автопоиск Discord серверов и автообновление. От MoDiE Software." />
+  <meta property="og:description" content="Нативный Steam Workshop, автопроверка модов, скачанные серверы, очистка неиспользуемых модов, автопоиск Discord серверов и автообновление. От MoDiE Software." />
   <meta property="og:image" content="https://dayzserverhub.modiesoftware.workers.dev/logo.png" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="DayZServerHub — DayZ Standalone Launcher" />
@@ -29,7 +29,7 @@
     "url": "https://dayzserverhub.modiesoftware.workers.dev/",
     "applicationCategory": "GameApplication",
     "operatingSystem": "Windows 10, Windows 11",
-    "softwareVersion": "1.0.4",
+    "softwareVersion": "1.0.5",
     "offers": {
       "@type": "Offer",
       "price": "0",
@@ -58,7 +58,7 @@
           <img src="./favicon.svg" alt="DayZServerHub" class="brand-logo" />
           <span class="brand-name">DayZServerHub</span>
         </a>
-        <span class="pill" data-version>v1.0.4</span>
+        <span class="pill" data-version>v1.0.5</span>
         <span class="pill pill-green hide-sm">
           <span class="status-dot"></span>
           <span data-i18n="pill_steam">STEAMWORKS READY</span>
@@ -121,7 +121,7 @@
           </h1>
 
           <p class="hero-desc" data-i18n="hero_desc">
-            Умные подписки на серверы, очистка неиспользуемых модов с проверкой пересечений, автопоиск Discord и мгновенное автообновление — в едином тёмном интерфейсе от MoDiE Software.
+            Автопроверка и обновление модов перед запуском, скачанные серверы с умной очисткой пересечений, автопоиск Discord и мгновенное автообновление — в едином тёмном интерфейсе от MoDiE Software.
           </p>
 
           <div class="hero-cta">
@@ -133,7 +133,7 @@
               <svg width="17" height="17" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                 <path d="M8 2.3V10.4M8 10.4L4.7 7.1M8 10.4L11.3 7.1M2.5 13.3H13.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
-              <span class="btn-label">Скачать установщик v1.0.4</span>
+              <span class="btn-label">Скачать установщик v1.0.5</span>
             </a>
 
             <a
@@ -158,7 +158,7 @@
           <div class="hero-meta">
             <span class="hero-meta-item">
               <span data-i18n="meta_version">Версия:</span>
-              <strong data-version>v1.0.4</strong>
+              <strong data-version>v1.0.5</strong>
             </span>
             <span class="hero-meta-item">
               <span data-i18n="meta_size">Размер:</span>
@@ -180,7 +180,7 @@
               <path d="M8 1.8L13.2 4.1V7.7C13.2 11 11 13.4 8 14.4C5 13.4 2.8 11 2.8 7.7V4.1L8 1.8Z" stroke="#7ac9a7" stroke-width="1.4" stroke-linejoin="round"/>
               <path d="M5.7 8.1L7.3 9.7L10.5 6.4" stroke="#7ac9a7" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
-            <span id="sha-value">SHA-256: c7715b4e4311362a…9cee3d6974</span>
+            <span id="sha-value">SHA-256: a53a280770e66b64…242364de607e</span>
           </button>
         </div>
 
@@ -225,11 +225,11 @@
           <article class="card">
             <div class="feature-icon">
               <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                <path d="M5 3.2H15C15.6 3.2 16 3.6 16 4.2V17L10 13.4L4 17V4.2C4 3.6 4.4 3.2 5 3.2Z" stroke="#38d389" stroke-width="1.6" stroke-linejoin="round"/>
+                <path d="M10 3.2V12.6M10 12.6L6.4 9M10 12.6L13.6 9M3.8 15.8H16.2" stroke="#38d389" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
             </div>
-            <h3 data-i18n="f2_t">Умные подписки на серверы</h3>
-            <p data-i18n="f2_d">Подписывайтесь на любимые серверы и отслеживайте их моды. При отписке лаунчер проверяет пересечения со всеми остальными подписками.</p>
+            <h3 data-i18n="f2_t">Скачанные серверы и автопроверка</h3>
+            <p data-i18n="f2_d">Перед запуском лаунчер проверяет все моды и их обновления в Steam Workshop, автоматически добавляя сервер в «Скачанные» с защитой общих модов при удалении.</p>
           </article>
 
           <article class="card">
@@ -239,7 +239,7 @@
               </svg>
             </div>
             <h3 data-i18n="f3_t">Очистка неиспользуемых модов</h3>
-            <p data-i18n="f3_d">Кнопка в разделе «Моды» находит все моды вне ваших подписок и предлагает безопасный предпросмотр: «Только отписаться» или «Отписаться и удалить».</p>
+            <p data-i18n="f3_d">Кнопка в разделе «Моды» находит все моды вне ваших скачанных серверов и предлагает безопасный предпросмотр: «Только отписаться» или «Отписаться и удалить».</p>
           </article>
 
           <article class="card">
@@ -371,12 +371,12 @@
                 <span class="pill pill-green" data-i18n="dl_rec_badge">РЕКОМЕНДУЕТСЯ</span>
               </div>
               <p style="margin-top:10px;" data-i18n="dl_inst_desc">
-                Официальный установщик Inno Setup: создаёт ярлыки в «Пуск» и на рабочем столе, поддерживает обновление поверх старой версии с сохранением всех настроек и подписок.
+                Официальный установщик Inno Setup: создаёт ярлыки в «Пуск» и на рабочем столе, поддерживает обновление поверх старой версии с сохранением всех настроек и скачанных серверов.
               </p>
             </div>
             <div style="display:grid;gap:12px;">
               <div class="dl-meta-row">
-                <span><span data-i18n="meta_version">Версия:</span> <strong data-version>v1.0.4</strong></span>
+                <span><span data-i18n="meta_version">Версия:</span> <strong data-version>v1.0.5</strong></span>
                 <span><span data-i18n="meta_size">Размер:</span> <strong id="installer-size">50.0 MB</strong></span>
                 <span>Windows 10 / 11 (x64)</span>
               </div>
@@ -388,7 +388,7 @@
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                   <path d="M8 2.3V10.4M8 10.4L4.7 7.1M8 10.4L11.3 7.1M2.5 13.3H13.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
-                <span class="btn-label">Скачать установщик (v1.0.4)</span>
+                <span class="btn-label">Скачать установщик (v1.0.5)</span>
               </a>
             </div>
           </div>
@@ -405,7 +405,7 @@
             </div>
             <div style="display:grid;gap:12px;">
               <div class="dl-meta-row">
-                <span><span data-i18n="meta_version">Версия:</span> <strong data-version>v1.0.4</strong></span>
+                <span><span data-i18n="meta_version">Версия:</span> <strong data-version>v1.0.5</strong></span>
                 <span><span data-i18n="meta_size">Размер:</span> <strong id="portable-size">48.4 MB</strong></span>
               </div>
               <a
@@ -413,7 +413,7 @@
                 href="https://github.com/lllPredatorlll/DayZServerHub/releases/latest"
                 class="btn btn-primary btn-lg"
               >
-                <span class="btn-label">Скачать Portable .exe (v1.0.4)</span>
+                <span class="btn-label">Скачать Portable .exe (v1.0.5)</span>
               </a>
             </div>
           </div>
@@ -423,7 +423,7 @@
           <div class="release-notes-head">
             <div style="display:flex;align-items:center;gap:10px;">
               <strong style="font-size:14px;color:#edf1f7;" data-i18n="dl_notes_title">Что нового в релизе</strong>
-              <span class="pill" data-version>v1.0.4</span>
+              <span class="pill" data-version>v1.0.5</span>
             </div>
             <a
               id="release-gh-link"
@@ -547,7 +547,7 @@
           </details>
 
           <details class="faq-item">
-            <summary data-i18n="faq4_q">Сохранятся ли мои настройки и подписки при обновлении?</summary>
+            <summary data-i18n="faq4_q">Сохранятся ли мои настройки и скачанные серверы при обновлении?</summary>
             <div class="faq-answer" data-i18n="faq4_a"></div>
           </details>
 

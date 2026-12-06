@@ -40,7 +40,10 @@ from dayzhub.services.server_fetcher import (
     SingleServerA2SWorker,
     extract_discord_url,
 )
-from dayzhub.services.server_subscriptions import sync_subscriptions_with_live_servers
+from dayzhub.services.server_subscriptions import (
+    mark_server_downloaded,
+    sync_downloaded_servers_with_live,
+)
 from dayzhub.services.steam_workshop import SteamWorkshopClient, format_bytes_short
 from dayzhub.services.updater import (
     UpdateCheckWorker,
@@ -291,7 +294,7 @@ class MainWindow(QMainWindow):
         self.server_manage_view.play_requested.connect(self._launch_server)
         self.server_manage_view.server_updated.connect(self.server_model.upsert_server)
         self.server_manage_view.mods_changed.connect(self._mod_rescan_timer.start)
-        self.server_manage_view.subscription_changed.connect(self._sync_proxy_context)
+        self.server_manage_view.downloaded_changed.connect(self._sync_proxy_context)
         self.stack.addWidget(self.server_manage_view)
 
         content_frame_layout.addWidget(self.stack, 1)
@@ -778,8 +781,8 @@ class MainWindow(QMainWindow):
         self.server_model.set_servers(servers, append=False)
         all_servers = self.server_model.all_servers()
 
-        # Keep subscribed servers' mod snapshots up to date with fresh live data
-        if sync_subscriptions_with_live_servers(self._settings, all_servers):
+        # Keep downloaded servers' mod snapshots up to date with fresh live data
+        if sync_downloaded_servers_with_live(self._settings, all_servers):
             save_settings(self._settings)
 
         if self.title_bar._players_online is None:
@@ -790,8 +793,8 @@ class MainWindow(QMainWindow):
         self.filter_panel.set_available_facets(maps, versions)
         self._update_status_counts()
 
-        # Ping all favourites & subscribed servers first + top 200 populated servers
-        priority_set = set(self._settings.favourites) | set(self._settings.subscribed_servers.keys())
+        # Ping all favourites & downloaded servers first + top 200 populated servers
+        priority_set = set(self._settings.favourites) | set(self._settings.downloaded_servers.keys())
         priority = [s for s in all_servers if s.address in priority_set and s.ping is None]
         others = [s for s in all_servers if s.address not in priority_set and s.ping is None][:200]
         to_ping = priority + others
@@ -843,15 +846,15 @@ class MainWindow(QMainWindow):
 
     def _sync_proxy_context(self) -> None:
         favs = set(self._settings.favourites)
-        subs = set(self._settings.subscribed_servers.keys())
+        dl_set = set(self._settings.downloaded_servers.keys())
         self.server_model.set_favourites(favs)
-        self.server_model.set_subscribed(subs)
+        self.server_model.set_downloaded(dl_set)
         self.proxy_model.set_context(
             favourites=favs,
             played_on=set(self._settings.played_on),
             hidden=set(self._settings.hidden),
             local_version=self._local_version,
-            subscribed=subs,
+            downloaded=dl_set,
         )
         self._update_status_counts()
 
@@ -940,6 +943,7 @@ class MainWindow(QMainWindow):
         needs_mod_check = bool(
             srv.modded or srv.mod_ids or srv.mods or srv.id.startswith("direct-")
         )
+        mark_as_downloaded = not needs_mod_check
         if needs_mod_check:
             if not self._steam.is_connected:
                 self._connect_steam_client()
@@ -957,13 +961,20 @@ class MainWindow(QMainWindow):
             res = dlg.exec()
             if dlg.server_updated and not srv.id.startswith("direct-"):
                 self.server_model.upsert_server(srv)
-                if sync_subscriptions_with_live_servers(self._settings, [srv]):
+                if sync_downloaded_servers_with_live(self._settings, [srv]):
                     save_settings(self._settings)
                 self._sync_proxy_context()
             if dlg.mods_modified:
                 self._scan_mods()
             if res != PreLaunchModCheckDialog.DialogCode.Accepted or not dlg.should_launch:
                 return
+            mark_as_downloaded = dlg.mods_all_ready
+
+        if mark_as_downloaded and not srv.id.startswith("direct-"):
+            if mark_server_downloaded(self._settings, srv):
+                save_settings(self._settings)
+            self._sync_proxy_context()
+            self.server_manage_view.refresh_downloaded_state()
 
         self._launch_dayz_now(srv)
 

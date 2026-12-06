@@ -1,4 +1,4 @@
-"""Server subscription management and cross-server mod overlap analysis."""
+"""Downloaded server tracking and cross-server mod overlap / cleanup analysis."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from dayzhub.services.mod_manager import index_mods_by_id_and_name
 
 @dataclass
 class SubscribedModAnalysis:
-    """Analysis result for a single mod belonging to a server being unsubscribed."""
+    """Analysis result for a single mod belonging to a downloaded server or cleanup scan."""
 
     mod_id: str
     mod_name: str
@@ -32,14 +32,14 @@ class SubscribedModAnalysis:
 
 
 @dataclass
-class UnsubscribePlan:
+class RemoveServerPlan:
     """Complete plan separating unique (safe-to-delete) mods from shared (keep) mods."""
 
     target_address: str
     target_name: str
     unique_mods: List[SubscribedModAnalysis] = field(default_factory=list)
     shared_mods: List[SubscribedModAnalysis] = field(default_factory=list)
-    other_subscribed_count: int = 0
+    other_downloaded_count: int = 0
 
     @property
     def total_reclaim_bytes(self) -> int:
@@ -59,8 +59,8 @@ def format_size_bytes(num_bytes: int) -> str:
     return f"{size:.1f} GB"
 
 
-def build_subscription_record(srv: ServerInfo) -> dict:
-    """Create a serializable snapshot of a subscribed server including its mods & Workshop IDs."""
+def build_downloaded_server_record(srv: ServerInfo) -> dict:
+    """Create a serializable snapshot of a downloaded server including its mods & Workshop IDs."""
     return {
         "name": srv.name,
         "ip": srv.ip,
@@ -73,20 +73,39 @@ def build_subscription_record(srv: ServerInfo) -> dict:
     }
 
 
-def sync_subscriptions_with_live_servers(
+def mark_server_downloaded(settings: LauncherSettings, srv: ServerInfo) -> bool:
+    """Record or refresh a server inside settings.downloaded_servers. Returns True if changed."""
+    addr = srv.address
+    prev = settings.downloaded_servers.get(addr)
+    new_rec = build_downloaded_server_record(srv)
+    if prev is not None:
+        if not new_rec["mods"] and not new_rec["mod_ids"]:
+            new_rec["mods"] = list(prev.get("mods") or [])
+            new_rec["mod_ids"] = list(prev.get("mod_ids") or [])
+        if not new_rec["discord_url"]:
+            new_rec["discord_url"] = str(prev.get("discord_url") or "")
+        if not new_rec["map_name"]:
+            new_rec["map_name"] = str(prev.get("map_name") or "")
+    if prev == new_rec:
+        return False
+    settings.downloaded_servers[addr] = new_rec
+    return True
+
+
+def sync_downloaded_servers_with_live(
     settings: LauncherSettings, live_servers: List[ServerInfo]
 ) -> bool:
-    """Keep subscribed servers' cached mod lists up to date when fresh server data arrives."""
-    if not settings.subscribed_servers or not live_servers:
+    """Keep downloaded servers' cached mod lists up to date when fresh server data arrives."""
+    if not settings.downloaded_servers or not live_servers:
         return False
 
     by_addr = {s.address: s for s in live_servers}
     changed = False
-    for addr, rec in list(settings.subscribed_servers.items()):
+    for addr, rec in list(settings.downloaded_servers.items()):
         live = by_addr.get(addr)
         if live is None:
             continue
-        new_rec = build_subscription_record(live)
+        new_rec = build_downloaded_server_record(live)
         # Preserve previous mod list if live server momentarily returned empty mods
         if not new_rec["mods"] and not new_rec["mod_ids"]:
             new_rec["mods"] = list(rec.get("mods") or [])
@@ -94,7 +113,7 @@ def sync_subscriptions_with_live_servers(
         if not new_rec["discord_url"]:
             new_rec["discord_url"] = str(rec.get("discord_url") or "")
         if new_rec != rec:
-            settings.subscribed_servers[addr] = new_rec
+            settings.downloaded_servers[addr] = new_rec
             changed = True
     return changed
 
@@ -130,16 +149,16 @@ def _extract_server_mod_pairs(
     return result
 
 
-def analyze_server_unsubscribe(
+def analyze_server_removal(
     target_address: str,
     target_server: Optional[ServerInfo],
-    subscribed_servers: Dict[str, dict],
+    downloaded_servers: Dict[str, dict],
     installed_mods: List[ModInfo],
     live_servers_by_addr: Optional[Dict[str, ServerInfo]] = None,
-) -> UnsubscribePlan:
-    """Compare target server's mods against all other subscribed servers to prevent removing shared mods."""
+) -> RemoveServerPlan:
+    """Compare target server's mods against all other downloaded servers to prevent removing shared mods."""
     live_map = live_servers_by_addr or {}
-    target_rec = subscribed_servers.get(target_address)
+    target_rec = downloaded_servers.get(target_address)
     effective_target = target_server or live_map.get(target_address)
     target_name = (
         effective_target.name
@@ -149,12 +168,12 @@ def analyze_server_unsubscribe(
 
     by_id, by_name = index_mods_by_id_and_name(installed_mods)
 
-    # Index all mods required by OTHER subscribed servers (by Workshop ID and normalized name)
+    # Index all mods required by OTHER downloaded servers (by Workshop ID and normalized name)
     other_by_id: Dict[str, List[str]] = {}
     other_by_name: Dict[str, List[str]] = {}
     other_count = 0
 
-    for addr, rec in subscribed_servers.items():
+    for addr, rec in downloaded_servers.items():
         if addr == target_address:
             continue
         other_count += 1
@@ -217,20 +236,20 @@ def analyze_server_unsubscribe(
         else:
             unique_mods.append(entry)
 
-    return UnsubscribePlan(
+    return RemoveServerPlan(
         target_address=target_address,
         target_name=target_name,
         unique_mods=unique_mods,
         shared_mods=shared_mods,
-        other_subscribed_count=other_count,
+        other_downloaded_count=other_count,
     )
 
 
 @dataclass
 class UnusedModsPlan:
-    """Plan separating mods not used by any subscribed server from mods kept for subscriptions."""
+    """Plan separating mods not used by any downloaded server from mods kept for downloaded servers."""
 
-    subscribed_servers_count: int = 0
+    downloaded_servers_count: int = 0
     unused_mods: List[SubscribedModAnalysis] = field(default_factory=list)
     kept_mods: List[SubscribedModAnalysis] = field(default_factory=list)
 
@@ -240,19 +259,19 @@ class UnusedModsPlan:
 
 
 def analyze_unused_mods(
-    subscribed_servers: Dict[str, dict],
+    downloaded_servers: Dict[str, dict],
     installed_mods: List[ModInfo],
     steam_subscribed_ids: Optional[List[str]] = None,
     live_servers_by_addr: Optional[Dict[str, ServerInfo]] = None,
 ) -> UnusedModsPlan:
-    """Find all installed or Steam-subscribed mods not required by ANY subscribed server."""
+    """Find all installed or Steam-subscribed mods not required by ANY downloaded server."""
     live_map = live_servers_by_addr or {}
     _by_id, by_name = index_mods_by_id_and_name(installed_mods)
 
     used_by_id: Dict[str, List[str]] = {}
     used_by_name: Dict[str, List[str]] = {}
 
-    for addr, rec in subscribed_servers.items():
+    for addr, rec in downloaded_servers.items():
         live = live_map.get(addr)
         srv_name = live.name if live is not None else str(rec.get("name") or addr)
         pairs = _extract_server_mod_pairs(live, rec)
@@ -331,7 +350,7 @@ def analyze_unused_mods(
     kept_mods.sort(key=lambda m: m.mod_name.lower())
 
     return UnusedModsPlan(
-        subscribed_servers_count=len(subscribed_servers),
+        downloaded_servers_count=len(downloaded_servers),
         unused_mods=unused_mods,
         kept_mods=kept_mods,
     )

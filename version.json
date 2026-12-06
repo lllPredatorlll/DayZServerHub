@@ -1,12 +1,12 @@
 {
   "name": "DayZServerHub",
-  "version": "1.0.4",
-  "tag": "v1.0.4",
+  "version": "1.0.5",
+  "tag": "v1.0.5",
   "asset_name": "DayZServerHub.exe",
-  "size": 50807805,
-  "sha256": "68ed59e7d82c620681da6559b6f719ee88a1e97b4f02e77a027ecf16fcbfeefb",
-  "download_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/download/v1.0.4/DayZServerHub.exe",
-  "installer_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/download/v1.0.4/DayZServerHub_Setup_1.0.4.exe",
-  "html_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/tag/v1.0.4",
-  "notes": "DayZServerHub v1.0.4: added pre-launch server mod verification & automatic update dialog — checks installed mods and Steam Workshop updates before joining a server, downloads/updates missing or outdated mods natively via Steamworks with live progress, and automatically launches DayZ once everything is ready."
+  "size": 50811689,
+  "sha256": "a53a280770e66b643e70ba5818934dfac406b684b95773260bc7242364de607e",
+  "download_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/download/v1.0.5/DayZServerHub.exe",
+  "installer_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/download/v1.0.5/DayZServerHub_Setup_1.0.5.exe",
+  "html_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/tag/v1.0.5",
+  "notes": "DayZServerHub v1.0.5: replaced manual server subscriptions with automatic Downloaded Servers (DL badge, Downloaded-only filter, auto-marking on verified launch or completing mod downloads, overlap-aware removal & unused mod cleanup, and seamless settings migration)."
 }

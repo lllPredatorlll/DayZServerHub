@@ -40,7 +40,7 @@ COL_ACTIONS = 6
 ROLE_SERVER = Qt.ItemDataRole.UserRole + 1
 ROLE_SORT = Qt.ItemDataRole.UserRole + 2
 ROLE_IS_FAV = Qt.ItemDataRole.UserRole + 3
-ROLE_IS_SUB = Qt.ItemDataRole.UserRole + 4
+ROLE_IS_DOWNLOADED = Qt.ItemDataRole.UserRole + 4
 
 
 class ServerTableModel(QAbstractTableModel):
@@ -52,7 +52,7 @@ class ServerTableModel(QAbstractTableModel):
         self._servers: List[ServerInfo] = []
         self._addr_to_row: Dict[str, int] = {}
         self._favourites: Set[str] = set()
-        self._subscribed: Set[str] = set()
+        self._downloaded: Set[str] = set()
 
     def set_favourites(self, favs: Set[str]) -> None:
         self._favourites = set(favs)
@@ -61,12 +61,12 @@ class ServerTableModel(QAbstractTableModel):
             bot = self.index(len(self._servers) - 1, COL_FAV)
             self.dataChanged.emit(top, bot, [ROLE_IS_FAV, ROLE_SORT])
 
-    def set_subscribed(self, subs: Set[str]) -> None:
-        self._subscribed = set(subs)
+    def set_downloaded(self, downloaded: Set[str]) -> None:
+        self._downloaded = set(downloaded)
         if self._servers:
             top = self.index(0, COL_NAME)
             bot = self.index(len(self._servers) - 1, COL_NAME)
-            self.dataChanged.emit(top, bot, [ROLE_IS_SUB])
+            self.dataChanged.emit(top, bot, [ROLE_IS_DOWNLOADED])
 
     def set_servers(self, servers: List[ServerInfo], append: bool = False) -> None:
         if not append:
@@ -173,8 +173,8 @@ class ServerTableModel(QAbstractTableModel):
             return srv
         if role == ROLE_IS_FAV:
             return srv.address in self._favourites
-        if role == ROLE_IS_SUB:
-            return srv.address in self._subscribed
+        if role == ROLE_IS_DOWNLOADED:
+            return srv.address in self._downloaded
 
         if role == ROLE_SORT:
             if col == COL_FAV:
@@ -230,7 +230,7 @@ class ServerFilterProxyModel(QSortFilterProxyModel):
         super().__init__(parent)
         self._filters = FilterState()
         self._favourites: Set[str] = set()
-        self._subscribed: Set[str] = set()
+        self._downloaded: Set[str] = set()
         self._played_on: Set[str] = set()
         self._hidden: Set[str] = set()
         self._local_version: str = ""
@@ -243,10 +243,10 @@ class ServerFilterProxyModel(QSortFilterProxyModel):
         played_on: Set[str],
         hidden: Set[str],
         local_version: str = "",
-        subscribed: Optional[Set[str]] = None,
+        downloaded: Optional[Set[str]] = None,
     ) -> None:
         self._favourites = set(favourites)
-        self._subscribed = set(subscribed or set())
+        self._downloaded = set(downloaded or set())
         self._played_on = set(played_on)
         self._hidden = set(hidden)
         self._local_version = local_version.strip()
@@ -271,7 +271,7 @@ class ServerFilterProxyModel(QSortFilterProxyModel):
 
         if f.favourites_only and addr not in self._favourites:
             return False
-        if f.subscribed_only and addr not in self._subscribed:
+        if f.downloaded_only and addr not in self._downloaded:
             return False
         if f.played_on and addr not in self._played_on:
             return False
@@ -380,10 +380,10 @@ class ServerRowDelegate(QStyledItemDelegate):
             pad_x = 10
             top_y = rect.top() + 7
             avail_w = max(40, rect.width() - pad_x * 2)
-            is_sub = bool(index.data(ROLE_IS_SUB))
+            is_dl = bool(index.data(ROLE_IS_DOWNLOADED))
 
-            badge_w = 34 if is_sub else 0
-            icons_w = 20 + (18 if srv.password else 0) + (badge_w + 6 if is_sub else 0)
+            badge_w = 28 if is_dl else 0
+            icons_w = 20 + (18 if srv.password else 0) + (badge_w + 6 if is_dl else 0)
             painter.setFont(self._font_title)
             fm_title = QFontMetrics(self._font_title)
             title_text = fm_title.elidedText(srv.name, Qt.TextElideMode.ElideRight, max(30, avail_w - icons_w))
@@ -400,14 +400,14 @@ class ServerRowDelegate(QStyledItemDelegate):
                 lock_pm = svg_pixmap("lock", 13)
                 painter.drawPixmap(next_x, top_y + 3, lock_pm)
                 next_x += 17
-            if is_sub:
+            if is_dl:
                 badge_rect = QRect(next_x + 2, top_y + 2, badge_w, 16)
                 painter.setPen(QPen(QColor("#255641"), 1))
                 painter.setBrush(QColor("#0B1512"))
                 painter.drawRoundedRect(badge_rect, 4, 4)
                 painter.setFont(self._font_badge)
                 painter.setPen(QColor("#7CE0AF"))
-                painter.drawText(badge_rect, Qt.AlignmentFlag.AlignCenter, "SUB")
+                painter.drawText(badge_rect, Qt.AlignmentFlag.AlignCenter, "DL")
 
             painter.setFont(self._font_sub)
             fm_sub = QFontMetrics(self._font_sub)

@@ -32,7 +32,7 @@ from dayzhub.services.mod_manager import (
 from dayzhub.services.server_subscriptions import (
     UnusedModsPlan,
     analyze_unused_mods,
-    sync_subscriptions_with_live_servers,
+    sync_downloaded_servers_with_live,
 )
 from dayzhub.services.steam_workshop import (
     STATE_DOWNLOADING,
@@ -494,7 +494,7 @@ class ModsView(QWidget):
 
         live_list = self._live_servers_provider() if self._live_servers_provider else []
         if self._settings is not None and live_list:
-            if sync_subscriptions_with_live_servers(self._settings, live_list):
+            if sync_downloaded_servers_with_live(self._settings, live_list):
                 save_settings(self._settings)
 
         live_by_addr = {s.address: s for s in live_list}
@@ -502,16 +502,16 @@ class ModsView(QWidget):
         if self._steam is not None and self._steam.is_connected:
             steam_ids = self._steam.get_subscribed_ids()
 
-        subs = self._settings.subscribed_servers if self._settings is not None else {}
+        dl_servers = self._settings.downloaded_servers if self._settings is not None else {}
         return analyze_unused_mods(
-            subscribed_servers=subs,
+            downloaded_servers=dl_servers,
             installed_mods=self._mods,
             steam_subscribed_ids=steam_ids,
             live_servers_by_addr=live_by_addr,
         )
 
     def _cleanup_unused_mods(self) -> None:
-        """Open confirmation dialog to unsubscribe/delete mods not present in any subscribed server."""
+        """Open confirmation dialog to unsubscribe/delete mods not present in any downloaded server."""
         plan = self._build_unused_mods_plan(rescan=False)
         dlg = CleanupUnusedModsDialog(
             plan=plan,

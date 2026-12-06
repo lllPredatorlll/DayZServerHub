@@ -100,7 +100,7 @@ class FilterPanel(QWidget):
         cb_layout.setSpacing(6)
 
         self.cb_favourites = self._make_cb()
-        self.cb_subscribed = self._make_cb()
+        self.cb_downloaded = self._make_cb()
         self.cb_played_on = self._make_cb()
         self.cb_has_players = self._make_cb()
         self.cb_hide_password = self._make_cb()
@@ -119,7 +119,7 @@ class FilterPanel(QWidget):
 
         for cb in (
             self.cb_favourites,
-            self.cb_subscribed,
+            self.cb_downloaded,
             self.cb_played_on,
             self.cb_has_players,
             self.cb_hide_password,
@@ -246,7 +246,7 @@ class FilterPanel(QWidget):
         self.combo_ping.setCurrentIndex(max(0, idx_p))
 
         self.cb_favourites.setChecked(bool(state.favourites_only))
-        self.cb_subscribed.setChecked(bool(state.subscribed_only))
+        self.cb_downloaded.setChecked(bool(state.downloaded_only))
         self.cb_played_on.setChecked(bool(state.played_on))
         self.cb_has_players.setChecked(bool(state.has_players))
         self.cb_hide_password.setChecked(bool(state.hide_password))
@@ -267,7 +267,7 @@ class FilterPanel(QWidget):
             version=str(self.combo_version.currentData() or self._pending_version or ""),
             max_ping=int(self.combo_ping.currentData() or 0),
             favourites_only=self.cb_favourites.isChecked(),
-            subscribed_only=self.cb_subscribed.isChecked(),
+            downloaded_only=self.cb_downloaded.isChecked(),
             played_on=self.cb_played_on.isChecked(),
             has_players=self.cb_has_players.isChecked(),
             hide_password=self.cb_hide_password.isChecked(),
@@ -291,7 +291,7 @@ class FilterPanel(QWidget):
         self.combo_ping.setCurrentIndex(0)
         for cb in (
             self.cb_favourites,
-            self.cb_subscribed,
+            self.cb_downloaded,
             self.cb_played_on,
             self.cb_has_players,
             self.cb_hide_password,
@@ -325,7 +325,7 @@ class FilterPanel(QWidget):
         self._populate_ping_combo()
 
         self.cb_favourites.setText(tr.tr("cb_favourites"))
-        self.cb_subscribed.setText(tr.tr("filter_subscribed"))
+        self.cb_downloaded.setText(tr.tr("filter_downloaded"))
         self.cb_played_on.setText(tr.tr("cb_played_on"))
         self.cb_has_players.setText(tr.tr("cb_has_players"))
         self.cb_hide_password.setText(tr.tr("cb_hide_password"))
