@@ -38,3 +38,9 @@ python -m venv .venv
 ```
 
 The standalone executable is generated at `dist\DayZServerHub.exe`.
+
+## License
+
+Copyright © 2026 **MoDiE Software** (**MoDiE**). All rights reserved.  
+Copying, modifying, redistributing, or commercial use is strictly prohibited without prior written permission. See [LICENSE](LICENSE) for full terms.
+

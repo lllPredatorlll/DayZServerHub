@@ -1,0 +1,64 @@
+DayZServerHub Proprietary License — All Rights Reserved
+
+Copyright (c) 2026 MoDiE Software (Developer: MoDiE). All rights reserved.
+
+This software, including its source code, compiled binaries, visual assets,
+icons, translations, and documentation ("Software"), is the exclusive
+intellectual property of MoDiE Software.
+
+1. Permitted Use
+   You are granted a limited, non-exclusive, non-transferable, revocable right
+   to download and run official unmodified releases of DayZServerHub strictly
+   for personal, non-commercial use.
+
+2. Prohibited Actions
+   Without prior written permission from MoDiE Software, you may NOT:
+   - Copy, reproduce, or redistribute the Software or any part of its source code;
+   - Modify, adapt, translate, reverse-engineer, decompile, or create derivative
+     works based on the Software;
+   - Use the Software, its code, or its assets for any commercial purpose,
+     including resale, paid distribution, monetization, or bundling with paid
+     products or services;
+   - Remove, alter, or obscure any copyright, trademark, or attribution notices
+     ("MoDiE", "MoDiE Software", "DayZServerHub").
+
+3. Disclaimer
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED. IN NO EVENT SHALL MODIE SOFTWARE OR ITS DEVELOPER BE LIABLE FOR ANY
+   CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM THE USE OF THE SOFTWARE.
+
+4. Third-Party Components
+   DayZServerHub uses third-party libraries (including PySide6 / Qt under
+   LGPLv3 and requests under Apache-2.0) and interfaces with Steamworks SDK
+   (Valve Corporation). Those components remain governed by their respective
+   licenses and belong to their respective owners.
+
+---
+
+Проприетарная лицензия DayZServerHub — Все права защищены
+
+Copyright (c) 2026 MoDiE Software (Разработчик: MoDiE). Все права защищены.
+
+Данное программное обеспечение, включая исходный код, скомпилированные файлы,
+графические ресурсы, переводы и документацию («ПО»), является исключительной
+интеллектуальной собственностью MoDiE Software.
+
+1. Разрешённое использование
+   Пользователю предоставляется ограниченное неисключительное право скачивать
+   и запускать официальные неизменённые сборки DayZServerHub исключительно для
+   личного некоммерческого использования.
+
+2. Запрещённые действия
+   Без предварительного письменного разрешения MoDiE Software ЗАПРЕЩАЕТСЯ:
+   - копировать, воспроизводить и распространять ПО или любую часть его исходного кода;
+   - изменять, модифицировать, декомпилировать или создавать производные продукты
+     на основе ПО;
+   - использовать ПО, его исходный код или ресурсы в любых коммерческих целях
+     (продажа, монетизация, включение в платные продукты или сервисы);
+   - удалять или изменять упоминания авторских прав («MoDiE», «MoDiE Software»,
+     «DayZServerHub»).
+
+3. Отказ от ответственности
+   ПО предоставляется по принципу «КАК ЕСТЬ» («AS IS») без каких-либо гарантий.
+   MoDiE Software не несёт ответственности за любой ущерб, возникший в результате
+   использования ПО.
