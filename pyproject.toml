@@ -10,3 +10,7 @@ dependencies = [
 
 [project.scripts]
 dayzhub = "main:main"
+
+[tool.setuptools.packages.find]
+include = ["dayzhub*"]
+
