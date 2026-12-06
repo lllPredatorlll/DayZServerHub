@@ -1,12 +1,12 @@
 {
   "name": "DayZServerHub",
-  "version": "1.0.2",
-  "tag": "v1.0.2",
+  "version": "1.0.3",
+  "tag": "v1.0.3",
   "asset_name": "DayZServerHub.exe",
-  "size": 50782671,
-  "sha256": "b19ed7597e91f82a98b07a464dadc4c98b5c8f46c6e8fd2a9aaaa97e1ae18040",
-  "download_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/download/v1.0.2/DayZServerHub.exe",
-  "installer_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/download/v1.0.2/DayZServerHub_Setup_1.0.2.exe",
-  "html_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/tag/v1.0.2",
-  "notes": "DayZServerHub v1.0.2: fixed Windows in-app self-updater (eliminated console window flash, wait for both PyInstaller bootloader and child processes, clean environment on relaunch, atomic swap with backup/rollback and cross-drive/UAC support)."
+  "size": 50784600,
+  "sha256": "c7715b4e4311362aff5cb72ff0853e12d1b61086618e4cd1a0c47b9cee3d6974",
+  "download_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/download/v1.0.3/DayZServerHub.exe",
+  "installer_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/download/v1.0.3/DayZServerHub_Setup_1.0.3.exe",
+  "html_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/tag/v1.0.3",
+  "notes": "DayZServerHub v1.0.3: fixed oversized notification/message dialogs by auto-sizing ModernMessageDialog tightly to content with scroll support and clamping all dialogs to available screen bounds."
 }

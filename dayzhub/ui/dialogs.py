@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QPushButton,
+    QScrollArea,
     QSpinBox,
     QTableWidget,
     QTableWidgetItem,
@@ -167,13 +168,18 @@ class ModernDialog(QDialog):
         self.body_layout.setSpacing(12)
         shell_layout.addWidget(self.body_widget, 1)
 
-        # Restore remembered size or apply default
+        # Restore remembered size or apply default, clamped to available screen geometry
         w, h = default_size
         if settings and geometry_key and geometry_key in settings.window_geometries:
             saved = settings.window_geometries[geometry_key]
             if isinstance(saved, list) and len(saved) >= 2:
                 w = max(min_size[0], int(saved[0]))
                 h = max(min_size[1], int(saved[1]))
+        screen = parent.screen() if parent is not None else QApplication.primaryScreen()
+        if screen is not None:
+            avail = screen.availableGeometry()
+            w = min(w, max(min_size[0], avail.width() - 60))
+            h = min(h, max(min_size[1], avail.height() - 80))
         self.resize(w + self.SHADOW_MARGIN * 2, h + self.SHADOW_MARGIN * 2)
 
         if resizable:
@@ -278,17 +284,26 @@ class ModernMessageDialog(ModernDialog):
         super().__init__(
             title=title,
             settings=settings,
-            geometry_key="message",
-            default_size=(460, 210),
-            min_size=(360, 170),
+            geometry_key="",  # Never reuse a stale shared height across unrelated message dialogs
+            default_size=(450, 185),
+            min_size=(360, 165),
             resizable=True,
             parent=parent,
         )
         lbl = QLabel(message, self.body_widget)
         lbl.setWordWrap(True)
+        lbl.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         lbl.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        lbl.setStyleSheet("color: #DDE7F2; font-size: 13px; line-height: 1.4;")
-        self.body_layout.addWidget(lbl, 1)
+        lbl.setStyleSheet("color: #DDE7F2; font-size: 13px; background: transparent;")
+
+        scroll = QScrollArea(self.body_widget)
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }")
+        scroll.viewport().setStyleSheet("background: transparent;")
+        scroll.setWidget(lbl)
+        self.body_layout.addWidget(scroll, 1)
 
         btn_row = QHBoxLayout()
         btn_row.addStretch(1)
@@ -313,6 +328,21 @@ class ModernMessageDialog(ModernDialog):
             btn_row.addWidget(btn_ok)
 
         self.body_layout.addLayout(btn_row)
+
+        # Size tightly to message content (compact for short alerts, scrollable for long ones)
+        content_w = 450
+        text_w = content_w - 40
+        lbl.setFixedWidth(text_w)
+        lbl.adjustSize()
+        text_h = lbl.heightForWidth(text_w)
+        if text_h <= 0:
+            text_h = lbl.sizeHint().height()
+        lbl.setMaximumWidth(16777215)
+        lbl.setMinimumWidth(0)
+
+        # Title bar (42) + body margins (30) + spacing (12) + button row (36) + comfortable padding (16)
+        ideal_h = max(175, min(460, text_h + 136))
+        self.resize(content_w + self.SHADOW_MARGIN * 2, ideal_h + self.SHADOW_MARGIN * 2)
 
     @staticmethod
     def show_info(
