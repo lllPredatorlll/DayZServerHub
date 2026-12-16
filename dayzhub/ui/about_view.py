@@ -5,7 +5,8 @@ from __future__ import annotations
 import webbrowser
 from typing import List, Tuple
 
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
@@ -19,10 +20,58 @@ from PySide6.QtWidgets import (
 
 from dayzhub import APP_NAME, APP_VERSION
 from dayzhub.i18n import Translator
-from dayzhub.ui.theme import svg_icon, svg_pixmap
+from dayzhub.ui.theme import ASSETS_DIR, svg_icon, svg_pixmap
 
 # Discord community server link (Server ID: 1578883127013679204)
 DISCORD_INVITE_URL = "https://discord.com/channels/1578883127013679204"
+COMPANY_LOGO_FILENAME = "modie_software_logo.png"
+
+
+def _load_company_logo_pixmap(size: int = 108, radius: int = 12) -> QPixmap:
+    """Load the MoDiE Software company logo as a crisp HiDPI rounded QPixmap."""
+    logo_path = ASSETS_DIR / COMPANY_LOGO_FILENAME
+    src = QPixmap(str(logo_path)) if logo_path.is_file() else QPixmap()
+    if src.isNull():
+        return QPixmap()
+
+    dpr = 2
+    px_size = size * dpr
+    scaled = src.scaled(
+        px_size,
+        px_size,
+        Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+        Qt.TransformationMode.SmoothTransformation,
+    )
+
+    out = QPixmap(px_size, px_size)
+    out.fill(Qt.GlobalColor.transparent)
+
+    painter = QPainter(out)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+
+    clip_path = QPainterPath()
+    clip_path.addRoundedRect(QRectF(0, 0, px_size, px_size), radius * dpr, radius * dpr)
+    painter.setClipPath(clip_path)
+
+    offset_x = (px_size - scaled.width()) // 2
+    offset_y = (px_size - scaled.height()) // 2
+    painter.drawPixmap(offset_x, offset_y, scaled)
+
+    painter.setClipping(False)
+    pen = QPen(QColor("#2A303D"), 1.0 * dpr)
+    painter.setPen(pen)
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    half = 0.5 * dpr
+    painter.drawRoundedRect(
+        QRectF(half, half, px_size - dpr, px_size - dpr),
+        radius * dpr,
+        radius * dpr,
+    )
+    painter.end()
+
+    out.setDevicePixelRatio(dpr)
+    return out
 
 
 class AboutView(QWidget):
@@ -91,14 +140,30 @@ class AboutView(QWidget):
         div.setProperty("class", "SettingsDivider")
         left_lay.addWidget(div)
 
-        # Developer / Company / Version recessed block
+        # Developer / Company / Version recessed block with company logo
         meta_box = QFrame(left_card)
         meta_box.setStyleSheet(
             "QFrame { background-color: #0B0D11; border: 1px solid #222630; border-radius: 10px; }"
         )
-        meta_grid = QGridLayout(meta_box)
-        meta_grid.setContentsMargins(16, 14, 16, 14)
-        meta_grid.setHorizontalSpacing(18)
+        meta_row = QHBoxLayout(meta_box)
+        meta_row.setContentsMargins(16, 14, 16, 14)
+        meta_row.setSpacing(16)
+
+        self.lbl_company_logo = QLabel(meta_box)
+        self.lbl_company_logo.setStyleSheet("border: none; background: transparent;")
+        self.lbl_company_logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        company_pm = _load_company_logo_pixmap(104, radius=12)
+        if not company_pm.isNull():
+            self.lbl_company_logo.setPixmap(company_pm)
+            self.lbl_company_logo.setFixedSize(104, 104)
+            self.lbl_company_logo.setToolTip("MoDiE Software")
+            meta_row.addWidget(self.lbl_company_logo, 0, Qt.AlignmentFlag.AlignVCenter)
+        else:
+            self.lbl_company_logo.setVisible(False)
+
+        meta_grid = QGridLayout()
+        meta_grid.setContentsMargins(0, 0, 0, 0)
+        meta_grid.setHorizontalSpacing(14)
         meta_grid.setVerticalSpacing(10)
 
         self.lbl_dev_key = QLabel(meta_box)
@@ -129,6 +194,13 @@ class AboutView(QWidget):
         meta_grid.addWidget(self.lbl_ver_key, 2, 0)
         meta_grid.addWidget(self.lbl_ver_val, 2, 1)
         meta_grid.setColumnStretch(1, 1)
+
+        meta_grid_wrap = QVBoxLayout()
+        meta_grid_wrap.setContentsMargins(0, 0, 0, 0)
+        meta_grid_wrap.addStretch(1)
+        meta_grid_wrap.addLayout(meta_grid)
+        meta_grid_wrap.addStretch(1)
+        meta_row.addLayout(meta_grid_wrap, 1)
         left_lay.addWidget(meta_box)
 
         # Discord Community button
@@ -161,7 +233,7 @@ class AboutView(QWidget):
         copyright_lbl.setStyleSheet("color: #5E6676; font-size: 11.5px;")
         left_lay.addWidget(copyright_lbl)
 
-        cards_row.addWidget(left_card, 4)
+        cards_row.addWidget(left_card, 5)
 
         # ===== Right Card: Technologies Used =====
         right_card = QFrame(container)
