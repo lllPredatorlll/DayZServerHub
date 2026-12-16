@@ -1,6 +1,6 @@
 [project]
 name = "dayzserverhub"
-version = "1.0.5"
+version = "1.0.6"
 description = "DayZServerHub - DayZ Standalone Server Browser & Native Steam Workshop Mod Launcher"
 requires-python = ">=3.12"
 dependencies = [
