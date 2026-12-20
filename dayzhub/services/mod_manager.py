@@ -91,16 +91,23 @@ def _inspect_mod_dir(mod_dir: Path, is_workshop: bool, acf_times: Dict[str, int]
 
     size_bytes = 0
     pbo_count = 0
+    empty_pbo_count = 0
     try:
         for root, _dirs, files in os.walk(mod_dir):
             for fn in files:
                 fpath = Path(root) / fn
+                fsize = 0
+                try:
+                    fsize = fpath.stat().st_size
+                    size_bytes += fsize
+                except OSError:
+                    if fn.lower().endswith(".pbo"):
+                        empty_pbo_count += 1
+                    continue
                 if fn.lower().endswith(".pbo"):
                     pbo_count += 1
-                try:
-                    size_bytes += fpath.stat().st_size
-                except OSError:
-                    pass
+                    if fsize <= 0:
+                        empty_pbo_count += 1
     except OSError:
         pass
 
@@ -117,7 +124,7 @@ def _inspect_mod_dir(mod_dir: Path, is_workshop: bool, acf_times: Dict[str, int]
         modified_timestamp=mtime,
         steam_time_updated=acf_times.get(wid, 0),
         is_workshop=is_workshop,
-        is_valid=(pbo_count > 0),
+        is_valid=(pbo_count > 0 and empty_pbo_count == 0),
         pbo_count=pbo_count,
     )
 
@@ -332,11 +339,12 @@ class ModReadinessEntry:
 
     name: str
     workshop_id: str
-    status: str  # "ok" | "missing" | "outdated" | "downloading" | "unknown_id"
+    status: str  # "ok" | "missing" | "outdated" | "corrupted" | "downloading" | "unknown_id"
     installed_mod: Optional[ModInfo] = None
     remote_time_updated: int = 0
     remote_file_size: int = 0
     steam_state: int = 0
+    integrity_note: str = ""
 
 
 @dataclass
@@ -355,6 +363,10 @@ class ServerModsCheckResult:
         return [e for e in self.entries if e.status == "outdated"]
 
     @property
+    def corrupted_entries(self) -> List[ModReadinessEntry]:
+        return [e for e in self.entries if e.status == "corrupted"]
+
+    @property
     def downloading_entries(self) -> List[ModReadinessEntry]:
         return [e for e in self.entries if e.status == "downloading"]
 
@@ -371,7 +383,7 @@ class ServerModsCheckResult:
         seen = set()
         result: List[str] = []
         for e in self.entries:
-            if e.status in ("missing", "outdated", "downloading") and e.workshop_id.isdigit():
+            if e.status in ("missing", "outdated", "corrupted", "downloading") and e.workshop_id.isdigit():
                 if e.workshop_id not in seen:
                     seen.add(e.workshop_id)
                     result.append(e.workshop_id)
@@ -382,7 +394,7 @@ class ServerModsCheckResult:
         return sum(
             e.remote_file_size
             for e in self.entries
-            if e.status in ("missing", "outdated") and e.remote_file_size > 0
+            if e.status in ("missing", "outdated", "corrupted") and e.remote_file_size > 0
         )
 
     @property
@@ -390,9 +402,76 @@ class ServerModsCheckResult:
         return (
             not self.missing_entries
             and not self.outdated_entries
+            and not self.corrupted_entries
             and not self.downloading_entries
             and not self.unresolved_entries
         )
+
+
+def diff_server_mod_lists(
+    old_mods: List[str],
+    old_ids: List[str],
+    new_mods: List[str],
+    new_ids: List[str],
+) -> Tuple[List[Tuple[str, str]], List[Tuple[str, str]]]:
+    """Compare cached vs live server mod lists and return (added, removed) as (name, wid) tuples."""
+
+    def _canonical(mods: List[str], ids: List[str]) -> Dict[str, Tuple[str, str]]:
+        out: Dict[str, Tuple[str, str]] = {}
+        count = max(len(mods), len(ids))
+        for i in range(count):
+            name = mods[i].strip() if i < len(mods) and mods[i] else ""
+            wid = str(ids[i]).strip() if i < len(ids) and ids[i] else ""
+            if wid and not wid.isdigit():
+                wid = ""
+            key = f"id:{wid}" if wid else f"name:{name.lower()}"
+            if key == "name:":
+                continue
+            out[key] = (name or (f"Workshop Mod {wid}" if wid else ""), wid)
+        return out
+
+    old_map = _canonical(old_mods or [], old_ids or [])
+    new_map = _canonical(new_mods or [], new_ids or [])
+
+    added = [val for k, val in new_map.items() if k not in old_map]
+    removed = [val for k, val in old_map.items() if k not in new_map]
+    return added, removed
+
+
+def verify_mod_integrity(mod: ModInfo) -> Tuple[bool, str]:
+    """Perform deep disk integrity verification on an installed mod directory."""
+    if not mod.path:
+        return False, "missing_path"
+    mod_dir = Path(mod.path)
+    if not mod_dir.is_dir():
+        return False, "missing_dir"
+    if not mod.is_valid or mod.pbo_count <= 0:
+        return False, "no_valid_pbo"
+
+    pbo_checked = 0
+    try:
+        for root, _dirs, files in os.walk(mod_dir):
+            for fn in files:
+                if not fn.lower().endswith(".pbo"):
+                    continue
+                fpath = Path(root) / fn
+                try:
+                    if fpath.stat().st_size <= 0:
+                        return False, "empty_pbo"
+                    # Fast header readability check on PBO file
+                    with fpath.open("rb") as fh:
+                        hdr = fh.read(4)
+                    if len(hdr) < 4:
+                        return False, "truncated_pbo"
+                    pbo_checked += 1
+                except OSError:
+                    return False, "unreadable_pbo"
+    except OSError:
+        return False, "scan_error"
+
+    if pbo_checked <= 0:
+        return False, "no_valid_pbo"
+    return True, ""
 
 
 def evaluate_server_mods_readiness(
@@ -401,8 +480,9 @@ def evaluate_server_mods_readiness(
     workshop_details: Optional[Dict[str, dict]] = None,
     steam_states: Optional[Dict[str, int]] = None,
     api_error: str = "",
+    deep_check: bool = True,
 ) -> ServerModsCheckResult:
-    """Evaluate whether all mods required by `server` are installed locally and up to date."""
+    """Evaluate whether all mods required by `server` are installed, intact, and up to date."""
     by_id, by_name = index_mods_by_id_and_name(installed_mods)
     details = workshop_details or {}
     states = steam_states or {}
@@ -420,10 +500,12 @@ def evaluate_server_mods_readiness(
         if wid and not wid.isdigit():
             wid = ""
 
-        installed_mod = by_id.get(wid) if wid else None
-        if installed_mod is None and raw_name:
-            installed_mod = by_name.get(raw_name.lower())
-            if installed_mod is not None and not wid and installed_mod.workshop_id.isdigit():
+        # Strict Workshop ID matching: never mask a replaced Workshop ID with an old mod of the same name
+        if wid:
+            installed_mod = by_id.get(wid)
+        else:
+            installed_mod = by_name.get(raw_name.lower()) if raw_name else None
+            if installed_mod is not None and installed_mod.workshop_id.isdigit():
                 wid = installed_mod.workshop_id
 
         dedup_key = f"id:{wid}" if wid else f"name:{raw_name.lower()}"
@@ -445,20 +527,37 @@ def evaluate_server_mods_readiness(
 
         st = int(states.get(wid, 0)) if wid else 0
         is_downloading = bool(st & (STATE_DOWNLOADING | STATE_DOWNLOAD_PENDING))
-        is_installed = (
-            (installed_mod is not None and installed_mod.is_valid)
-            or bool(st & STATE_INSTALLED)
-        )
+        integrity_note = ""
 
         if is_downloading:
             status = "downloading"
-        elif not is_installed:
+        elif installed_mod is None:
+            # Do not trust stale Steam STATE_INSTALLED if the folder is actually absent from disk
             status = "missing" if wid.isdigit() else "unknown_id"
         else:
-            local_ts = installed_mod.effective_updated_ts if installed_mod else 0
-            steam_needs_upd = bool(st & STATE_NEEDS_UPDATE)
-            web_needs_upd = remote_ts > 0 and local_ts > 0 and remote_ts > local_ts + 300
-            status = "outdated" if (steam_needs_upd or web_needs_upd) else "ok"
+            is_intact = True
+            if deep_check:
+                if not installed_mod.is_valid:
+                    is_intact = False
+                    integrity_note = "invalid_pbo"
+                elif installed_mod.path and Path(installed_mod.path).exists():
+                    is_intact, integrity_note = verify_mod_integrity(installed_mod)
+                if (
+                    is_intact
+                    and remote_size > 100_000
+                    and installed_mod.size_bytes > 0
+                    and installed_mod.size_bytes < int(remote_size * 0.85)
+                ):
+                    is_intact = False
+                    integrity_note = "size_mismatch"
+
+            if not is_intact:
+                status = "corrupted" if wid.isdigit() else "unknown_id"
+            else:
+                local_ts = installed_mod.effective_updated_ts
+                steam_needs_upd = bool(st & STATE_NEEDS_UPDATE)
+                web_needs_upd = remote_ts > 0 and local_ts > 0 and remote_ts > local_ts + 300
+                status = "outdated" if (steam_needs_upd or web_needs_upd) else "ok"
 
         entries.append(
             ModReadinessEntry(
@@ -469,6 +568,7 @@ def evaluate_server_mods_readiness(
                 remote_time_updated=remote_ts,
                 remote_file_size=remote_size,
                 steam_state=st,
+                integrity_note=integrity_note,
             )
         )
 

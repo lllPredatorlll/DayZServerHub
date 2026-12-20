@@ -286,6 +286,9 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "dlg_prelaunch_mod_unknown_id": "Not found (no ID)",
         "dlg_prelaunch_mod_ready": "Ready",
         "dlg_prelaunch_mod_failed": "Download failed",
+        "dlg_prelaunch_mod_corrupted": "Corrupted / incomplete",
+        "dlg_prelaunch_a2s_fallback_warn": "Live server query timed out — checking cached mod list instead.",
+        "dlg_prelaunch_mods_changed": "Server mod list changed: +{added} added, -{removed} removed",
     },
     "ru": {
         "online_loading": "ЗАГРУЗКА...",
@@ -546,6 +549,9 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "dlg_prelaunch_mod_unknown_id": "Не найден (нет ID)",
         "dlg_prelaunch_mod_ready": "Готов",
         "dlg_prelaunch_mod_failed": "Ошибка загрузки",
+        "dlg_prelaunch_mod_corrupted": "Повреждён / неполный",
+        "dlg_prelaunch_a2s_fallback_warn": "Сервер не ответил на прямой A2S-опрос — используется кэшированный список модов.",
+        "dlg_prelaunch_mods_changed": "Список модов сервера изменился: +{added} добавлено, -{removed} удалено",
     },
     "uk": {
         "online_loading": "ЗАВАНТАЖЕННЯ...",
@@ -806,6 +812,9 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "dlg_prelaunch_mod_unknown_id": "Не знайдено (немає ID)",
         "dlg_prelaunch_mod_ready": "Готовий",
         "dlg_prelaunch_mod_failed": "Помилка завантаження",
+        "dlg_prelaunch_mod_corrupted": "Пошкоджений / неповний",
+        "dlg_prelaunch_a2s_fallback_warn": "Сервер не відповів на прямий A2S-опитування — використовується кешований список модів.",
+        "dlg_prelaunch_mods_changed": "Список модів сервера змінився: +{added} додано, -{removed} видалено",
     },
     "de": {
         "online_loading": "LADEN...",
@@ -1066,6 +1075,9 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "dlg_prelaunch_mod_unknown_id": "Nicht gefunden (keine ID)",
         "dlg_prelaunch_mod_ready": "Bereit",
         "dlg_prelaunch_mod_failed": "Download fehlgeschlagen",
+        "dlg_prelaunch_mod_corrupted": "Beschädigt / unvollständig",
+        "dlg_prelaunch_a2s_fallback_warn": "Live-Serverabfrage fehlgeschlagen — zwischengespeicherte Mod-Liste wird geprüft.",
+        "dlg_prelaunch_mods_changed": "Mod-Liste des Servers geändert: +{added} hinzugefügt, -{removed} entfernt",
     },
     "fr": {
         "online_loading": "CHARGEMENT...",
@@ -1326,6 +1338,9 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "dlg_prelaunch_mod_unknown_id": "Introuvable (sans ID)",
         "dlg_prelaunch_mod_ready": "Prêt",
         "dlg_prelaunch_mod_failed": "Échec du téléchargement",
+        "dlg_prelaunch_mod_corrupted": "Corrompu / incomplet",
+        "dlg_prelaunch_a2s_fallback_warn": "Requête serveur en direct expirée — vérification de la liste en cache.",
+        "dlg_prelaunch_mods_changed": "Liste des mods du serveur modifiée : +{added} ajouté(s), -{removed} retiré(s)",
     },
     "es": {
         "online_loading": "CARGANDO...",
@@ -1586,6 +1601,9 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "dlg_prelaunch_mod_unknown_id": "No encontrado (sin ID)",
         "dlg_prelaunch_mod_ready": "Listo",
         "dlg_prelaunch_mod_failed": "Error de descarga",
+        "dlg_prelaunch_mod_corrupted": "Dañado / incompleto",
+        "dlg_prelaunch_a2s_fallback_warn": "La consulta directa A2S agotó el tiempo — se verifica la lista en caché.",
+        "dlg_prelaunch_mods_changed": "La lista de mods del servidor cambió: +{added} añadidos, -{removed} eliminados",
     },
     "pl": {
         "online_loading": "ŁADOWANIE...",
@@ -1846,6 +1864,9 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "dlg_prelaunch_mod_unknown_id": "Nie znaleziono (brak ID)",
         "dlg_prelaunch_mod_ready": "Gotowy",
         "dlg_prelaunch_mod_failed": "Błąd pobierania",
+        "dlg_prelaunch_mod_corrupted": "Uszkodzony / niekompletny",
+        "dlg_prelaunch_a2s_fallback_warn": "Bezpośrednie zapytanie A2S nie powiodło się — sprawdzam zapisaną listę modów.",
+        "dlg_prelaunch_mods_changed": "Lista modów serwera zmieniła się: +{added} dodano, -{removed} usunięto",
     },
     "zh": {
         "online_loading": "加载中...",
@@ -2106,6 +2127,9 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "dlg_prelaunch_mod_unknown_id": "未找到（无 ID）",
         "dlg_prelaunch_mod_ready": "已就绪",
         "dlg_prelaunch_mod_failed": "下载失败",
+        "dlg_prelaunch_mod_corrupted": "已损坏 / 不完整",
+        "dlg_prelaunch_a2s_fallback_warn": "实时 A2S 查询超时 — 将使用缓存的模组列表进行检查。",
+        "dlg_prelaunch_mods_changed": "服务器模组列表已变更：新增 +{added}，移除 -{removed}",
     },
 }
 

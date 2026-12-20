@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
 A2S_HEADER = b"\xff\xff\xff\xff"
+A2S_SPLIT_HEADER = b"\xfe\xff\xff\xff"
 A2S_INFO_REQUEST = A2S_HEADER + b"TSource Engine Query\x00"
 A2S_RULES_REQUEST = A2S_HEADER + b"V"
 
@@ -44,6 +45,7 @@ class A2SResult:
     first_person: bool = True
     keywords: str = ""
     mods: List[Tuple[str, str]] = field(default_factory=list)  # list of (mod_name, workshop_id)
+    rules_received: bool = False
 
 
 def _read_cstring(data: bytes, offset: int) -> Tuple[str, int]:
@@ -228,9 +230,11 @@ def query_a2s_info(ip: str, query_port: int, timeout: float = 1.4, fetch_mods: b
 
         if fetch_mods:
             try:
-                result.mods = _query_a2s_rules_mods(sock, target)
+                rules_ok, mods = _query_a2s_rules_mods(sock, target)
+                result.rules_received = rules_ok
+                result.mods = mods
             except Exception:
-                pass
+                result.rules_received = False
         return result
     except OSError:
         return None
@@ -238,16 +242,58 @@ def query_a2s_info(ip: str, query_port: int, timeout: float = 1.4, fetch_mods: b
         sock.close()
 
 
-def _query_a2s_rules_mods(sock: socket.socket, target: Tuple[str, int]) -> List[Tuple[str, str]]:
+def _recv_a2s_response(sock: socket.socket) -> bytes:
+    """Receive a single or Source-Engine multi-packet split UDP response."""
+    data, _ = sock.recvfrom(65535)
+    if len(data) < 12 or data[:4] != A2S_SPLIT_HEADER:
+        return data
+
+    # Source Engine split-packet format:
+    # int32 (-2), int32 req_id, byte total, byte number, int16 max_packet_size
+    req_id = struct.unpack_from("<I", data, 4)[0]
+    compressed = bool(req_id & 0x80000000)
+    total = data[8]
+    pkt_num = data[9]
+    if total <= 0 or total > 64:
+        return data
+
+    packets: Dict[int, bytes] = {pkt_num: data[12:]}
+    deadline = time.monotonic() + max(1.2, float(sock.gettimeout() or 1.5))
+    while len(packets) < total and time.monotonic() < deadline:
+        try:
+            chunk, _ = sock.recvfrom(65535)
+        except OSError:
+            break
+        if len(chunk) < 12 or chunk[:4] != A2S_SPLIT_HEADER:
+            continue
+        c_req = struct.unpack_from("<I", chunk, 4)[0]
+        if c_req != req_id:
+            continue
+        packets[chunk[9]] = chunk[12:]
+
+    if len(packets) < total:
+        return b""
+    joined = b"".join(packets[i] for i in range(total) if i in packets)
+    if compressed and len(joined) > 8:
+        try:
+            import bz2
+
+            joined = bz2.decompress(joined[8:])
+        except Exception:
+            return b""
+    return joined
+
+
+def _query_a2s_rules_mods(sock: socket.socket, target: Tuple[str, int]) -> Tuple[bool, List[Tuple[str, str]]]:
     sock.sendto(A2S_RULES_REQUEST + b"\xff\xff\xff\xff", target)
-    data, _ = sock.recvfrom(4096)
+    data = _recv_a2s_response(sock)
     if len(data) >= 9 and data[:4] == A2S_HEADER and data[4] == S2C_CHALLENGE:
         challenge = data[5:9]
         sock.sendto(A2S_RULES_REQUEST + challenge, target)
-        data, _ = sock.recvfrom(65535)
+        data = _recv_a2s_response(sock)
 
     if len(data) < 7 or data[:4] != A2S_HEADER or data[4] != S2A_RULES:
-        return []
+        return False, []
 
     rule_count = struct.unpack_from("<H", data, 5)[0]
     offset = 7
@@ -265,7 +311,7 @@ def _query_a2s_rules_mods(sock: socket.socket, target: Tuple[str, int]) -> List[
         offset = v_end + 1
         rules[key] = val
 
-    return _parse_dayz_mods_from_rules(rules)
+    return True, _parse_dayz_mods_from_rules(rules)
 
 
 class _ICMP_ECHO_REPLY(ctypes.Structure):
@@ -367,17 +413,25 @@ def measure_server_ping(
     return -1, None
 
 
-def probe_dayz_server(ip: str, port: int, query_port: Optional[int] = None, timeout: float = 1.8) -> Tuple[Optional[A2SResult], int]:
+def probe_dayz_server(
+    ip: str,
+    port: int,
+    query_port: Optional[int] = None,
+    timeout: float = 1.8,
+    quick: bool = False,
+) -> Tuple[Optional[A2SResult], int]:
     """Try common DayZ Steam query ports if the exact query_port is unknown."""
     ports_to_try: List[int] = []
     if query_port and query_port > 0:
         ports_to_try.append(query_port)
-    for candidate in (27016, port + 24714, port + 1, port, 27017, 27015):
+    candidates = (27016, port + 1) if quick else (27016, port + 24714, port + 1, port, 27017, 27015)
+    for candidate in candidates:
         if 1 <= candidate <= 65535 and candidate not in ports_to_try:
             ports_to_try.append(candidate)
 
-    for qp in ports_to_try:
-        res = query_a2s_info(ip, qp, timeout=timeout, fetch_mods=True)
+    for idx, qp in enumerate(ports_to_try):
+        t = timeout if idx == 0 else min(timeout, 0.85 if quick else timeout)
+        res = query_a2s_info(ip, qp, timeout=t, fetch_mods=True)
         if res is not None:
             return res, qp
     return None, query_port or 27016

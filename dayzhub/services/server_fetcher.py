@@ -321,12 +321,23 @@ class SingleServerA2SWorker(QThread):
 
     result_ready = Signal(object, int)  # Optional[A2SResult], detected_query_port
 
-    def __init__(self, ip: str, port: int, query_port: Optional[int] = None, parent=None) -> None:
+    def __init__(
+        self,
+        ip: str,
+        port: int,
+        query_port: Optional[int] = None,
+        parent=None,
+        quick: bool = False,
+    ) -> None:
         super().__init__(parent)
         self._ip = ip
         self._port = port
         self._query_port = query_port
+        self._quick = quick
 
     def run(self) -> None:
-        res, qp = probe_dayz_server(self._ip, self._port, self._query_port, timeout=2.0)
+        timeout = 1.4 if self._quick else 2.0
+        res, qp = probe_dayz_server(
+            self._ip, self._port, self._query_port, timeout=timeout, quick=self._quick
+        )
         self.result_ready.emit(res, qp)

@@ -75,6 +75,8 @@ class ModsView(QWidget):
         self._dl_status: Dict[str, str] = {}
         self._workers: List[ModUpdateCheckWorker] = []
         self._restoring_widths: bool = False
+        self._sort_col: int = 0
+        self._sort_order: Qt.SortOrder = Qt.SortOrder.AscendingOrder
 
         if self._steam is not None:
             self._steam.download_progress.connect(self._on_steam_download_progress)
@@ -148,12 +150,16 @@ class ModsView(QWidget):
         hh.setHighlightSections(False)
         hh.setStretchLastSection(False)
         hh.setMinimumSectionSize(60)
+        hh.setSectionsClickable(True)
+        hh.setSortIndicatorShown(True)
+        hh.setSortIndicator(self._sort_col, self._sort_order)
         hh.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         hh.setSectionResizeMode(1, QHeaderView.ResizeMode.Interactive)
         hh.setSectionResizeMode(2, QHeaderView.ResizeMode.Interactive)
         hh.setSectionResizeMode(3, QHeaderView.ResizeMode.Interactive)
         hh.setSectionResizeMode(4, QHeaderView.ResizeMode.Fixed)
         hh.sectionResized.connect(self._on_section_resized)
+        hh.sectionClicked.connect(self._on_header_clicked)
 
         layout.addWidget(self.table, 1)
         self.apply_column_widths({})
@@ -178,6 +184,55 @@ class ModsView(QWidget):
     def _on_section_resized(self, _col: int, _old: int, _new: int) -> None:
         if not self._restoring_widths:
             self.column_widths_changed.emit(self.export_column_widths())
+
+    def _on_header_clicked(self, col: int) -> None:
+        hh = self.table.horizontalHeader()
+        if col == 4:
+            hh.setSortIndicator(self._sort_col, self._sort_order)
+            return
+        if col == self._sort_col:
+            self._sort_order = (
+                Qt.SortOrder.DescendingOrder
+                if self._sort_order == Qt.SortOrder.AscendingOrder
+                else Qt.SortOrder.AscendingOrder
+            )
+        else:
+            self._sort_col = col
+            self._sort_order = (
+                Qt.SortOrder.DescendingOrder if col == 2 else Qt.SortOrder.AscendingOrder
+            )
+        hh.setSortIndicator(self._sort_col, self._sort_order)
+        self._render_table()
+
+    def _compute_mod_status(self, mod: ModInfo) -> tuple[int, bool, str, QColor]:
+        """Return (sort_rank, is_outdated, status_text, status_color) for a mod."""
+        is_outdated = False
+        st = (
+            self._steam.get_item_state(mod.workshop_id)
+            if (mod.workshop_id and self._steam is not None and self._steam.is_connected)
+            else 0
+        )
+        if mod.workshop_id in self._dl_status:
+            return 0, False, self._dl_status[mod.workshop_id], QColor("#C6D0DF")
+        if st & (STATE_DOWNLOADING | STATE_DOWNLOAD_PENDING):
+            dl, tot = self._steam.get_item_download_info(mod.workshop_id) if self._steam else (0, 0)
+            return 0, False, self._format_dl_text(st, dl, tot), QColor("#C6D0DF")
+        if st & STATE_NEEDS_UPDATE:
+            return 1, True, self._tr.tr("mod_needs_update_steam"), QColor("#F0A47B")
+
+        remote = self._remote_info.get(mod.workshop_id)
+        if remote and int(remote.get("time_updated") or 0) > 0:
+            remote_ts = int(remote["time_updated"])
+            local_ts = mod.effective_updated_ts
+            if local_ts > 0 and remote_ts > local_ts + 300:
+                is_outdated = True
+                date_str = datetime.fromtimestamp(remote_ts).strftime("%d.%m.%Y")
+                return 1, is_outdated, self._tr.tr("mod_update_avail", date=date_str), QColor("#F0A47B")
+            return 3, False, self._tr.tr("mod_up_to_date"), QColor("#38E8B0")
+
+        if mod.is_valid:
+            return 3, False, self._tr.tr("mods_status_ok", pbos=mod.pbo_count), QColor("#38E8B0")
+        return 2, False, self._tr.tr("mods_status_warn"), QColor("#F2C057")
 
     def set_mods(self, mods: List[ModInfo], dayz_path: str) -> None:
         self._mods = list(mods)
@@ -316,8 +371,33 @@ class ModsView(QWidget):
         self.table.clearContents()
         self.table.setRowCount(0)
 
-        self.table.setRowCount(len(filtered))
-        for row, mod in enumerate(filtered):
+        # Compute status once and sort using typed column keys (safe with cellWidget rows)
+        rows_data = [(mod, self._compute_mod_status(mod)) for mod in filtered]
+        reverse = self._sort_order == Qt.SortOrder.DescendingOrder
+        if self._sort_col == 0:
+            rows_data.sort(key=lambda item: item[0].name.lower(), reverse=reverse)
+        elif self._sort_col == 1:
+            rows_data.sort(
+                key=lambda item: (
+                    (0, int(item[0].workshop_id))
+                    if item[0].workshop_id.isdigit()
+                    else (1, item[0].name.lower())
+                ),
+                reverse=reverse,
+            )
+        elif self._sort_col == 2:
+            rows_data.sort(
+                key=lambda item: (item[0].size_bytes, item[0].name.lower()),
+                reverse=reverse,
+            )
+        elif self._sort_col == 3:
+            rows_data.sort(
+                key=lambda item: (item[1][0], item[1][2].lower(), item[0].name.lower()),
+                reverse=reverse,
+            )
+
+        self.table.setRowCount(len(rows_data))
+        for row, (mod, (_rank, is_outdated, status_txt, status_color)) in enumerate(rows_data):
             name_item = QTableWidgetItem(mod.name)
             name_item.setToolTip(mod.path)
             self.table.setItem(row, 0, name_item)
@@ -329,45 +409,6 @@ class ModsView(QWidget):
             size_item = QTableWidgetItem(mod.size_human)
             size_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             self.table.setItem(row, 2, size_item)
-
-            # Status: active download -> Steamworks state -> Web API check -> local PBO validity
-            is_outdated = False
-            st = (
-                self._steam.get_item_state(mod.workshop_id)
-                if (mod.workshop_id and self._steam is not None and self._steam.is_connected)
-                else 0
-            )
-            if mod.workshop_id in self._dl_status:
-                status_txt = self._dl_status[mod.workshop_id]
-                status_color = QColor("#C6D0DF")
-            elif st & (STATE_DOWNLOADING | STATE_DOWNLOAD_PENDING):
-                dl, tot = self._steam.get_item_download_info(mod.workshop_id) if self._steam else (0, 0)
-                status_txt = self._format_dl_text(st, dl, tot)
-                status_color = QColor("#C6D0DF")
-            elif st & STATE_NEEDS_UPDATE:
-                is_outdated = True
-                status_txt = self._tr.tr("mod_needs_update_steam")
-                status_color = QColor("#C6D0DF")
-            else:
-                remote = self._remote_info.get(mod.workshop_id)
-                if remote and int(remote.get("time_updated") or 0) > 0:
-                    remote_ts = int(remote["time_updated"])
-                    local_ts = mod.effective_updated_ts
-                    if local_ts > 0 and remote_ts > local_ts + 300:
-                        is_outdated = True
-                        date_str = datetime.fromtimestamp(remote_ts).strftime("%d.%m.%Y")
-                        status_txt = self._tr.tr("mod_update_avail", date=date_str)
-                        status_color = QColor("#C6D0DF")
-                    else:
-                        status_txt = self._tr.tr("mod_up_to_date")
-                        status_color = QColor("#38E8B0")
-                else:
-                    status_txt = (
-                        self._tr.tr("mods_status_ok", pbos=mod.pbo_count)
-                        if mod.is_valid
-                        else self._tr.tr("mods_status_warn")
-                    )
-                    status_color = QColor("#38E8B0") if mod.is_valid else QColor("#F2C057")
 
             status_item = QTableWidgetItem(status_txt)
             status_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)

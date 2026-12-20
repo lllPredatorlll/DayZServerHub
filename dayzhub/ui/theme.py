@@ -43,6 +43,12 @@ SVG_ICONS: Dict[str, str] = {
         'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'
         "</svg>"
     ),
+    "arrow_up": (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12">'
+        '<path d="M2.5 7.8 L6 4.2 L9.5 7.8" fill="none" stroke="#858E9E" '
+        'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'
+        "</svg>"
+    ),
     "arrow_right_circle": (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28">'
         '<circle cx="14" cy="14" r="12" fill="#090B0E" stroke="#3B4250" stroke-width="1.8"/>'
@@ -264,28 +270,34 @@ def svg_icon(name: str, size: int = 18) -> QIcon:
 
 
 def build_stylesheet() -> str:
-    """Build the stealth dark obsidian QSS stylesheet with slightly darker recessed accents."""
+    """Build the Dark Acrylic frosted obsidian QSS stylesheet over native DWM acrylic backdrop."""
     assets_dir = ensure_svg_assets()
     check_url = (assets_dir / "check_neon.svg").as_posix()
     arrow_url = (assets_dir / "arrow_down.svg").as_posix()
+    arrow_up_url = (assets_dir / "arrow_up.svg").as_posix()
 
     return f"""
 /* ===== Global Base ===== */
 QWidget {{
-    color: #DFE5EE;
+    color: #E3E9F2;
     font-family: "Segoe UI Variable", "Segoe UI", "Inter", sans-serif;
     font-size: 13px;
     background-color: transparent;
 }}
 
-/* ===== Modern Native DWM Window Shell (Zero-Flicker Dark Obsidian) ===== */
+/* ===== Modern Native DWM Dark Acrylic Window Shell ===== */
 QMainWindow {{
-    background-color: #111318;
+    background: transparent;
 }}
 
 QWidget#RootFrame {{
-    background: qlineargradient(x1:0, y1:0, x2:0.25, y2:1, stop:0 #14161B, stop:0.6 #111318, stop:1 #0E1014);
-    border: 1px solid #252932;
+    background: qlineargradient(
+        x1:0, y1:0, x2:0.3, y2:1,
+        stop:0 rgba(16, 20, 29, 174),
+        stop:0.55 rgba(12, 15, 22, 184),
+        stop:1 rgba(9, 12, 18, 194)
+    );
+    border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 0px;
 }}
 QWidget#RootFrame[maximized="true"] {{
@@ -293,10 +305,10 @@ QWidget#RootFrame[maximized="true"] {{
     border-radius: 0px;
 }}
 
-/* ===== Modern Top Title Bar ===== */
+/* ===== Modern Top Title Bar (Frosted Acrylic) ===== */
 QWidget#TitleBar {{
-    background-color: #16181F;
-    border-bottom: 1px solid #22262F;
+    background-color: rgba(18, 22, 32, 155);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 0px;
     min-height: 46px;
     max-height: 46px;
@@ -306,7 +318,7 @@ QWidget#TitleBar[maximized="true"] {{
 }}
 
 QLabel#BrandNameLabel {{
-    color: #EDF1F7;
+    color: #F2F6FC;
     font-size: 14.5px;
     font-weight: 700;
     letter-spacing: 0.5px;
@@ -314,27 +326,27 @@ QLabel#BrandNameLabel {{
 }}
 
 QFrame#OnlinePill {{
-    background-color: #0A0C10;
-    border: 1px solid #252A34;
+    background-color: rgba(8, 11, 17, 175);
+    border: 1px solid rgba(255, 255, 255, 0.09);
     border-radius: 13px;
 }}
 
 QFrame#SteamPill {{
-    background-color: #0A0C10;
-    border: 1px solid #252A34;
+    background-color: rgba(8, 11, 17, 175);
+    border: 1px solid rgba(255, 255, 255, 0.09);
     border-radius: 13px;
 }}
 QFrame#SteamPill[connected="false"] {{
-    background-color: #0A0C10;
-    border: 1px solid #2C2920;
+    background-color: rgba(14, 12, 9, 185);
+    border: 1px solid rgba(201, 164, 90, 0.32);
 }}
 QFrame#SteamPill[connected="false"]:hover {{
-    background-color: #1A1D24;
-    border-color: #464C5A;
+    background-color: rgba(28, 32, 42, 200);
+    border-color: rgba(255, 255, 255, 0.22);
 }}
 
 QLabel#OnlinePillText {{
-    color: #C2CBD8;
+    color: #C7D0DE;
     font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.4px;
@@ -343,7 +355,7 @@ QLabel#OnlinePillText {{
 }}
 
 QLabel#SteamPillText {{
-    color: #7AC9A7;
+    color: #7CE0AF;
     font-size: 10.5px;
     font-weight: 700;
     letter-spacing: 0.5px;
@@ -351,12 +363,12 @@ QLabel#SteamPillText {{
     border: none;
 }}
 QLabel#SteamPillText[connected="false"] {{
-    color: #C9A45A;
+    color: #D4B062;
 }}
 
 QPushButton.WinCtrl {{
-    background-color: #0D0F13;
-    border: 1px solid #232730;
+    background-color: rgba(12, 15, 22, 155);
+    border: 1px solid rgba(255, 255, 255, 0.09);
     border-radius: 8px;
     min-width: 28px;
     max-width: 28px;
@@ -364,53 +376,53 @@ QPushButton.WinCtrl {{
     max-height: 28px;
 }}
 QPushButton.WinCtrl:hover {{
-    background-color: #1D212A;
-    border-color: #3A4150;
+    background-color: rgba(34, 41, 56, 205);
+    border-color: rgba(255, 255, 255, 0.22);
 }}
 QPushButton#WinCloseBtn:hover {{
-    background-color: rgba(180, 48, 66, 0.85);
-    border-color: rgba(215, 75, 95, 0.9);
+    background-color: rgba(192, 48, 68, 225);
+    border-color: rgba(230, 82, 102, 240);
 }}
 
-/* ===== Connected Flowing Tabs (Servers | Mods | Settings) ===== */
+/* ===== Connected Flowing Tabs (Servers | Mods | Settings | About) ===== */
 QPushButton.MainTab {{
     background: transparent;
     border: none;
     border-radius: 9px;
-    color: #747D8E;
+    color: #8892A4;
     font-size: 15.5px;
     font-weight: 500;
     padding: 0px 20px;
 }}
 QPushButton.MainTab:hover {{
-    color: #C9D2DF;
+    color: #D6DFEC;
 }}
 QPushButton.MainTab[active="true"] {{
-    color: #F2F5FA;
+    color: #F5F8FD;
     background: transparent;
     border: none;
     font-weight: 600;
 }}
 
 QWidget#TabContentFrame {{
-    background-color: #0B0D11;
-    border-left: 1px solid #2A303D;
-    border-right: 1px solid #2A303D;
-    border-bottom: 1px solid #2A303D;
+    background-color: rgba(10, 13, 20, 172);
+    border-left: 1px solid rgba(255, 255, 255, 0.12);
+    border-right: 1px solid rgba(255, 255, 255, 0.12);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
     border-top: none;
     border-bottom-left-radius: 12px;
     border-bottom-right-radius: 12px;
 }}
 
-/* ===== Left Filters Card ===== */
+/* ===== Left Filters Card (Frosted Acrylic) ===== */
 QWidget#FilterPanel {{
-    background-color: #15171D;
-    border: 1px solid #232730;
+    background-color: rgba(18, 22, 31, 152);
+    border: 1px solid rgba(255, 255, 255, 0.09);
     border-radius: 12px;
 }}
 
 QLabel#FiltersHeading {{
-    color: #E6ECF5;
+    color: #EDF2FA;
     font-size: 14px;
     font-weight: 600;
     letter-spacing: 0.4px;
@@ -418,8 +430,8 @@ QLabel#FiltersHeading {{
 }}
 
 QScrollArea#FilterCheckContainer {{
-    background-color: #0D0F13;
-    border: 1px solid #20242D;
+    background-color: rgba(9, 12, 18, 145);
+    border: 1px solid rgba(255, 255, 255, 0.07);
     border-radius: 9px;
 }}
 QScrollArea#FilterCheckContainer > QWidget > QWidget {{
@@ -427,42 +439,42 @@ QScrollArea#FilterCheckContainer > QWidget > QWidget {{
 }}
 
 QLabel.FilterFieldLabel {{
-    color: #9AA3B3;
+    color: #A2ACB9;
     font-size: 12px;
 }}
 
-/* ===== Inputs & Combos (Recessed Darker than Window) ===== */
+/* ===== Inputs & Combos (Recessed Acrylic) ===== */
 QLineEdit, QSpinBox {{
-    background-color: #0B0D11;
-    color: #E6ECF5;
-    border: 1px solid #262A34;
+    background-color: rgba(9, 12, 18, 178);
+    color: #EDF2FA;
+    border: 1px solid rgba(255, 255, 255, 0.10);
     border-radius: 8px;
     padding: 5px 10px;
     min-height: 20px;
-    selection-background-color: #2B3240;
+    selection-background-color: rgba(74, 92, 122, 210);
     selection-color: #FFFFFF;
 }}
 QLineEdit:hover, QSpinBox:hover {{
-    border-color: #383F4E;
+    border-color: rgba(255, 255, 255, 0.20);
 }}
 QLineEdit:focus, QSpinBox:focus {{
-    border-color: #4D5668;
-    background-color: #090B0E;
+    border-color: rgba(130, 160, 210, 0.55);
+    background-color: rgba(7, 9, 14, 210);
 }}
 
 QComboBox {{
-    background-color: #0B0D11;
-    color: #DFE5EE;
-    border: 1px solid #262A34;
+    background-color: rgba(9, 12, 18, 178);
+    color: #E3E9F2;
+    border: 1px solid rgba(255, 255, 255, 0.10);
     border-radius: 8px;
     padding: 4px 26px 4px 10px;
     min-height: 20px;
 }}
 QComboBox:hover {{
-    border-color: #383F4E;
+    border-color: rgba(255, 255, 255, 0.20);
 }}
 QComboBox:focus {{
-    border-color: #4D5668;
+    border-color: rgba(130, 160, 210, 0.55);
 }}
 QComboBox::drop-down {{
     subcontrol-origin: padding;
@@ -477,43 +489,43 @@ QComboBox::down-arrow {{
     height: 11px;
 }}
 QComboBox QAbstractItemView {{
-    background-color: #111318;
-    color: #DFE5EE;
-    border: 1px solid #303643;
+    background-color: rgba(15, 19, 28, 242);
+    color: #E3E9F2;
+    border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 8px;
     padding: 4px;
-    selection-background-color: #08090C;
+    selection-background-color: rgba(34, 43, 60, 225);
     selection-color: #FFFFFF;
     outline: none;
 }}
 
-/* ===== Modern Rounded Checkboxes (Recessed Dark Accent) ===== */
+/* ===== Modern Rounded Checkboxes (Acrylic) ===== */
 QCheckBox {{
     spacing: 8px;
-    color: #C7D0DD;
+    color: #CBD4E2;
     font-size: 12.5px;
 }}
 QCheckBox::indicator {{
     width: 17px;
     height: 17px;
-    background-color: #0C0E12;
-    border: 1px solid #323845;
+    background-color: rgba(10, 13, 19, 185);
+    border: 1px solid rgba(255, 255, 255, 0.16);
     border-radius: 5px;
 }}
 QCheckBox::indicator:hover {{
-    border-color: #515B6E;
+    border-color: rgba(255, 255, 255, 0.34);
 }}
 QCheckBox::indicator:checked {{
-    background-color: #07090C;
-    border: 1px solid #525C70;
+    background-color: rgba(12, 22, 34, 225);
+    border: 1px solid rgba(125, 165, 220, 0.55);
     image: url("{check_url}");
 }}
 
-/* ===== Modern Rounded Buttons (Recessed Darker Accents) ===== */
+/* ===== Modern Rounded Buttons (Frosted Dark Acrylic) ===== */
 QPushButton.FlatOutlineBtn {{
-    background-color: #171A21;
-    color: #D2DAE6;
-    border: 1px solid #292E39;
+    background-color: rgba(24, 29, 40, 170);
+    color: #DCE4F0;
+    border: 1px solid rgba(255, 255, 255, 0.11);
     border-radius: 8px;
     padding: 7px 14px;
     font-size: 11.5px;
@@ -521,24 +533,24 @@ QPushButton.FlatOutlineBtn {{
     letter-spacing: 0.6px;
 }}
 QPushButton.FlatOutlineBtn:hover {{
-    background-color: #0A0C10;
-    border-color: #41495A;
+    background-color: rgba(36, 44, 60, 205);
+    border-color: rgba(255, 255, 255, 0.24);
     color: #FFFFFF;
 }}
 QPushButton.FlatOutlineBtn:pressed {{
-    background-color: #07090C;
-    border-color: #535D72;
+    background-color: rgba(10, 13, 19, 220);
+    border-color: rgba(255, 255, 255, 0.28);
 }}
 QPushButton.FlatOutlineBtn:disabled {{
-    color: #505868;
-    border-color: #20242C;
-    background-color: #121419;
+    color: #555E6F;
+    border-color: rgba(255, 255, 255, 0.05);
+    background-color: rgba(16, 19, 26, 120);
 }}
 
 QPushButton.CrimsonBtn {{
-    background-color: #090B0E;
-    color: #EFF3FA;
-    border: 1px solid #363D4C;
+    background-color: rgba(13, 21, 32, 215);
+    color: #F3F7FD;
+    border: 1px solid rgba(118, 152, 204, 0.38);
     border-radius: 8px;
     padding: 7px 16px;
     font-size: 11.5px;
@@ -546,24 +558,24 @@ QPushButton.CrimsonBtn {{
     letter-spacing: 0.6px;
 }}
 QPushButton.CrimsonBtn:hover {{
-    background-color: #1B1F28;
-    border-color: #535D73;
+    background-color: rgba(26, 38, 56, 230);
+    border-color: rgba(148, 184, 236, 0.62);
     color: #FFFFFF;
 }}
 QPushButton.CrimsonBtn:pressed {{
-    background-color: #060709;
-    border-color: #3E4658;
+    background-color: rgba(8, 12, 19, 235);
+    border-color: rgba(118, 152, 204, 0.45);
 }}
 QPushButton.CrimsonBtn:disabled {{
-    color: #505868;
-    border-color: #20242C;
-    background-color: #0C0E12;
+    color: #555E6F;
+    border-color: rgba(255, 255, 255, 0.06);
+    background-color: rgba(12, 15, 22, 145);
 }}
 
 QPushButton.DangerOutlineBtn {{
-    background-color: #15181F;
-    color: #D4DCE8;
-    border: 1px solid #2A2F3A;
+    background-color: rgba(24, 22, 29, 175);
+    color: #DCE4F0;
+    border: 1px solid rgba(255, 255, 255, 0.10);
     border-radius: 8px;
     padding: 7px 12px;
     font-size: 11px;
@@ -571,15 +583,15 @@ QPushButton.DangerOutlineBtn {{
     letter-spacing: 0.5px;
 }}
 QPushButton.DangerOutlineBtn:hover {{
-    background-color: #0A0C0F;
-    border-color: #8F4250;
+    background-color: rgba(38, 16, 22, 215);
+    border-color: rgba(204, 88, 108, 0.68);
     color: #FFFFFF;
 }}
 
 QPushButton.SubscribedBtn {{
-    background-color: #0B1512;
+    background-color: rgba(11, 28, 22, 195);
     color: #7CE0AF;
-    border: 1px solid #255641;
+    border: 1px solid rgba(56, 211, 137, 0.42);
     border-radius: 8px;
     padding: 7px 12px;
     font-size: 11px;
@@ -587,18 +599,18 @@ QPushButton.SubscribedBtn {{
     letter-spacing: 0.5px;
 }}
 QPushButton.SubscribedBtn:hover {{
-    background-color: #131015;
-    border-color: #8F4250;
+    background-color: rgba(34, 16, 22, 210);
+    border-color: rgba(204, 88, 108, 0.68);
     color: #F2B5BE;
 }}
 
-/* ===== Server & Mods Table Card ===== */
+/* ===== Server & Mods Table Card (Acrylic Glass) ===== */
 QTableView {{
-    background-color: #13151B;
-    border: 1px solid #232730;
+    background-color: rgba(14, 17, 25, 142);
+    border: 1px solid rgba(255, 255, 255, 0.09);
     border-radius: 12px;
     gridline-color: transparent;
-    selection-background-color: #090B0E;
+    selection-background-color: rgba(9, 12, 18, 210);
     selection-color: #FFFFFF;
     outline: none;
     padding: 2px;
@@ -608,25 +620,25 @@ QTableView::item {{
     padding: 2px 6px;
 }}
 QTableView::item:hover {{
-    background-color: #191C24;
+    background-color: rgba(28, 34, 46, 155);
 }}
 QTableView::item:selected {{
-    background-color: #090B0E;
+    background-color: rgba(9, 12, 18, 210);
 }}
 
 QHeaderView {{
     background-color: transparent;
 }}
 QHeaderView::section {{
-    background-color: #171A21;
-    color: #939DAC;
+    background-color: rgba(20, 25, 35, 182);
+    color: #9DA8B9;
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.7px;
     padding: 8px 8px;
     border: none;
-    border-right: 1px solid #232731;
-    border-bottom: 2px solid #0A0C0F;
+    border-right: 1px solid rgba(255, 255, 255, 0.07);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.09);
 }}
 QHeaderView::section:first {{
     border-top-left-radius: 10px;
@@ -636,46 +648,62 @@ QHeaderView::section:last {{
     border-top-right-radius: 10px;
 }}
 QHeaderView::section:hover {{
-    color: #E6ECF5;
-    background-color: #0B0D11;
+    color: #F2F6FC;
+    background-color: rgba(32, 40, 56, 205);
+}}
+QHeaderView::down-arrow {{
+    image: url("{arrow_url}");
+    width: 9px;
+    height: 9px;
+    subcontrol-origin: padding;
+    subcontrol-position: right center;
+    padding-right: 3px;
+}}
+QHeaderView::up-arrow {{
+    image: url("{arrow_up_url}");
+    width: 9px;
+    height: 9px;
+    subcontrol-origin: padding;
+    subcontrol-position: right center;
+    padding-right: 3px;
 }}
 
-/* ===== Standalone Settings Tab Page ===== */
+/* ===== Standalone Settings & About Cards ===== */
 QWidget#SettingsPage {{
     background-color: transparent;
 }}
 QFrame.SettingsCard {{
-    background-color: #13151B;
-    border: 1px solid #232730;
+    background-color: rgba(18, 22, 31, 156);
+    border: 1px solid rgba(255, 255, 255, 0.09);
     border-radius: 12px;
 }}
 QLabel.SettingsCardTitle {{
-    color: #EDF1F7;
+    color: #F2F6FC;
     font-size: 14.5px;
     font-weight: 600;
     letter-spacing: 0.3px;
     padding-bottom: 4px;
 }}
 QLabel.SettingsSectionLabel {{
-    color: #A6B0C0;
+    color: #ACB6C6;
     font-size: 12.5px;
     font-weight: 500;
     padding-top: 4px;
 }}
 QLabel#VersionFooterLabel {{
-    color: #697282;
+    color: #747E90;
     font-size: 11.5px;
 }}
 QFrame.SettingsDivider {{
-    background-color: #242934;
+    background-color: rgba(255, 255, 255, 0.08);
     max-height: 1px;
     min-height: 1px;
 }}
 
-/* ===== Bottom Status Bar ===== */
+/* ===== Bottom Status Bar (Frosted Acrylic) ===== */
 QWidget#BottomBar {{
-    background-color: #0E1014;
-    border-top: 1px solid #20242D;
+    background-color: rgba(11, 14, 21, 172);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 0px;
     min-height: 46px;
     max-height: 46px;
@@ -684,11 +712,11 @@ QWidget#BottomBar[maximized="true"] {{
     border-radius: 0px;
 }}
 QLabel#StatusLabel {{
-    color: #848D9D;
+    color: #8E98A9;
     font-size: 12px;
 }}
 QLabel#UpdateStatusLabel {{
-    color: #A9B4C7;
+    color: #B0BBCF;
     font-size: 11.5px;
     font-weight: 500;
 }}
@@ -703,8 +731,8 @@ QLabel#UpdateStatusLabel[state="error"] {{
     color: #E88292;
 }}
 QProgressBar#UpdateProgressBar {{
-    background-color: #161A22;
-    border: 1px solid #262C39;
+    background-color: rgba(20, 25, 36, 190);
+    border: 1px solid rgba(255, 255, 255, 0.10);
     border-radius: 4px;
     min-height: 8px;
     max-height: 8px;
@@ -717,50 +745,54 @@ QProgressBar#UpdateProgressBar[state="ok"]::chunk {{
     background-color: #38D389;
 }}
 
-/* ===== Modern Frameless Dialogs ===== */
+/* ===== Modern Frameless Dialogs (Dark Acrylic Glass) ===== */
 QDialog {{
     background: transparent;
 }}
 QWidget#DialogShell {{
-    background: qlineargradient(x1:0, y1:0, x2:0.2, y2:1, stop:0 #15181F, stop:1 #101217);
-    border: 1px solid #2A2F3B;
+    background: qlineargradient(
+        x1:0, y1:0, x2:0.25, y2:1,
+        stop:0 rgba(20, 24, 34, 236),
+        stop:1 rgba(13, 16, 23, 244)
+    );
+    border: 1px solid rgba(255, 255, 255, 0.13);
     border-radius: 14px;
 }}
 QWidget#DialogTitleBar {{
-    background-color: #171A22;
-    border-bottom: 1px solid #242832;
+    background-color: rgba(24, 29, 41, 210);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.09);
     border-top-left-radius: 13px;
     border-top-right-radius: 13px;
     min-height: 42px;
     max-height: 42px;
 }}
 QLabel#DialogTitleLabel {{
-    color: #EDF1F7;
+    color: #F2F6FC;
     font-size: 13.5px;
     font-weight: 600;
     letter-spacing: 0.4px;
 }}
 QListWidget {{
-    background-color: #0C0E12;
-    border: 1px solid #242832;
+    background-color: rgba(9, 12, 18, 175);
+    border: 1px solid rgba(255, 255, 255, 0.09);
     border-radius: 9px;
-    color: #DFE5EE;
+    color: #E3E9F2;
     outline: none;
     padding: 4px;
 }}
 QListWidget::item {{
     padding: 6px 8px;
-    border-bottom: 1px solid #1A1D25;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
     border-radius: 5px;
 }}
 QListWidget::item:selected {{
-    background-color: #08090C;
+    background-color: rgba(24, 32, 46, 210);
 }}
 QTextBrowser {{
-    background-color: #0C0E12;
-    border: 1px solid #242832;
+    background-color: rgba(9, 12, 18, 175);
+    border: 1px solid rgba(255, 255, 255, 0.09);
     border-radius: 9px;
-    color: #DFE5EE;
+    color: #E3E9F2;
     padding: 10px;
 }}
 
@@ -771,12 +803,12 @@ QScrollBar:vertical {{
     margin: 4px 2px 4px 0px;
 }}
 QScrollBar::handle:vertical {{
-    background: #2C313D;
+    background: rgba(255, 255, 255, 0.16);
     border-radius: 4px;
     min-height: 30px;
 }}
 QScrollBar::handle:vertical:hover {{
-    background: #464E60;
+    background: rgba(255, 255, 255, 0.30);
 }}
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
     height: 0px;
@@ -787,21 +819,21 @@ QScrollBar:horizontal {{
     margin: 0px 4px 2px 4px;
 }}
 QScrollBar::handle:horizontal {{
-    background: #2C313D;
+    background: rgba(255, 255, 255, 0.16);
     border-radius: 4px;
     min-width: 30px;
 }}
 QScrollBar::handle:horizontal:hover {{
-    background: #464E60;
+    background: rgba(255, 255, 255, 0.30);
 }}
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{
     width: 0px;
 }}
 
 QToolTip {{
-    background-color: #0B0D11;
-    color: #E6ECF5;
-    border: 1px solid #303644;
+    background-color: rgba(12, 16, 24, 240);
+    color: #EDF2FA;
+    border: 1px solid rgba(255, 255, 255, 0.15);
     border-radius: 6px;
     padding: 5px 9px;
     font-size: 12px;

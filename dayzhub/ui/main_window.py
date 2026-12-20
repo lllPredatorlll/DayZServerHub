@@ -82,8 +82,14 @@ class MainWindow(QMainWindow):
 
     def __init__(self) -> None:
         super().__init__()
-        self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window)
-        if not IS_WINDOWS:
+        # On Windows, omit FramelessWindowHint so Qt keeps a non-layered ARGB backing store
+        # (required for true hardware-accelerated Windows 11 DWM Dark Acrylic backdrop),
+        # while WM_NCCALCSIZE cleanly removes the native title bar.
+        if IS_WINDOWS:
+            self.setWindowFlags(Qt.WindowType.Window)
+            self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        else:
+            self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window)
             self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setMinimumSize(940, 620)
 
@@ -163,8 +169,7 @@ class MainWindow(QMainWindow):
 
     def _build_ui(self) -> None:
         self.outer_container = QWidget(self)
-        if not IS_WINDOWS:
-            self.outer_container.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.outer_container.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setCentralWidget(self.outer_container)
 
         self.outer_layout = QVBoxLayout(self.outer_container)
@@ -940,35 +945,36 @@ class MainWindow(QMainWindow):
             self._switch_tab("settings")
             return
 
-        needs_mod_check = bool(
-            srv.modded or srv.mod_ids or srv.mods or srv.id.startswith("direct-")
+        if not self._steam.is_connected:
+            self._connect_steam_client()
+        is_first_launch = srv.address not in self._settings.played_on
+        dlg = PreLaunchModCheckDialog(
+            server=srv,
+            installed_mods=self._installed_mods,
+            steam=self._steam,
+            tr=self._tr,
+            rescan_mods_fn=self._scan_mods_and_return,
+            settings=self._settings,
+            is_first_launch=is_first_launch,
+            auto_query=True,
+            parent=self,
         )
-        mark_as_downloaded = not needs_mod_check
-        if needs_mod_check:
-            if not self._steam.is_connected:
-                self._connect_steam_client()
-            is_first_launch = srv.address not in self._settings.played_on
-            dlg = PreLaunchModCheckDialog(
-                server=srv,
-                installed_mods=self._installed_mods,
-                steam=self._steam,
-                tr=self._tr,
-                rescan_mods_fn=self._scan_mods_and_return,
-                settings=self._settings,
-                is_first_launch=is_first_launch,
-                parent=self,
-            )
-            res = dlg.exec()
-            if dlg.server_updated and not srv.id.startswith("direct-"):
-                self.server_model.upsert_server(srv)
-                if sync_downloaded_servers_with_live(self._settings, [srv]):
-                    save_settings(self._settings)
-                self._sync_proxy_context()
-            if dlg.mods_modified:
-                self._scan_mods()
-            if res != PreLaunchModCheckDialog.DialogCode.Accepted or not dlg.should_launch:
-                return
-            mark_as_downloaded = dlg.mods_all_ready
+        res = dlg.exec()
+        if dlg.server_updated and not srv.id.startswith("direct-"):
+            self.server_model.upsert_server(srv)
+            if sync_downloaded_servers_with_live(self._settings, [srv]):
+                save_settings(self._settings)
+            self._sync_proxy_context()
+            if (
+                self.server_manage_view._server is not None
+                and self.server_manage_view._server.address == srv.address
+            ):
+                self.server_manage_view.set_server(srv, self._installed_mods)
+        if dlg.mods_modified:
+            self._scan_mods()
+        if res != PreLaunchModCheckDialog.DialogCode.Accepted or not dlg.should_launch:
+            return
+        mark_as_downloaded = dlg.mods_all_ready
 
         if mark_as_downloaded and not srv.id.startswith("direct-"):
             if mark_server_downloaded(self._settings, srv):

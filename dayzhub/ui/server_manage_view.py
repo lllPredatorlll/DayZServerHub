@@ -95,6 +95,9 @@ class ServerManageView(QWidget):
         self._discord_source: str = ""
         self._check_workers: List[ModUpdateCheckWorker] = []
         self._mod_rows: List[dict] = []
+        self._remote_details: Dict[str, dict] = {}
+        self._sort_col: int = 1
+        self._sort_order: Qt.SortOrder = Qt.SortOrder.AscendingOrder
 
         if self._steam is not None:
             self._steam.download_progress.connect(self._on_steam_download_progress)
@@ -233,6 +236,9 @@ class ServerManageView(QWidget):
         hh.setHighlightSections(False)
         hh.setStretchLastSection(False)
         hh.setMinimumSectionSize(38)
+        hh.setSectionsClickable(True)
+        hh.setSortIndicatorShown(True)
+        hh.setSortIndicator(self._sort_col, self._sort_order)
         hh.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)
         hh.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         hh.setSectionResizeMode(2, QHeaderView.ResizeMode.Interactive)
@@ -240,6 +246,7 @@ class ServerManageView(QWidget):
         self.mods_table.setColumnWidth(0, 44)
         self.mods_table.setColumnWidth(2, 175)
         self.mods_table.setColumnWidth(3, 296)
+        hh.sectionClicked.connect(self._on_mods_header_clicked)
 
         layout.addWidget(self.mods_table, 1)
 
@@ -262,6 +269,8 @@ class ServerManageView(QWidget):
 
     def set_server(self, server: ServerInfo, installed_mods: List[ModInfo]) -> None:
         self.stop_workers()
+        if self._server is None or self._server.address != server.address:
+            self._remote_details.clear()
         self._server = server
         self._installed_mods = list(installed_mods)
         self._discord_source = ""
@@ -272,6 +281,23 @@ class ServerManageView(QWidget):
         self._render_header_meta()
         self._populate_mods()
         self._resolve_server_discord_from_mods()
+
+    def _on_mods_header_clicked(self, col: int) -> None:
+        hh = self.mods_table.horizontalHeader()
+        if col == 3:
+            hh.setSortIndicator(self._sort_col, self._sort_order)
+            return
+        if col == self._sort_col:
+            self._sort_order = (
+                Qt.SortOrder.DescendingOrder
+                if self._sort_order == Qt.SortOrder.AscendingOrder
+                else Qt.SortOrder.AscendingOrder
+            )
+        else:
+            self._sort_col = col
+            self._sort_order = Qt.SortOrder.AscendingOrder
+        hh.setSortIndicator(self._sort_col, self._sort_order)
+        self._populate_mods(preserve_checked=True)
 
     def update_installed_mods(self, installed_mods: List[ModInfo]) -> None:
         self._installed_mods = list(installed_mods)
@@ -316,7 +342,11 @@ class ServerManageView(QWidget):
         self._update_discord_button()
         self._update_download_button()
 
-    def _populate_mods(self) -> None:
+    def _populate_mods(self, preserve_checked: bool = False) -> None:
+        prev_checked: Optional[Dict[str, bool]] = None
+        if preserve_checked and self._mod_rows:
+            prev_checked = {r["key"]: r["cb"].isChecked() for r in self._mod_rows}
+
         self._mod_rows.clear()
         for old_row in range(self.mods_table.rowCount()):
             for col in (0, 3):
@@ -348,15 +378,104 @@ class ServerManageView(QWidget):
             self.mods_table.setItem(0, 1, empty_item)
             return
 
-        self.mods_table.setRowCount(count)
+        # Build sortable mod entries first (preserving checkboxes & checked remote update status)
+        entries: List[dict] = []
         for i in range(count):
             name = mods[i] if i < len(mods) else f"Workshop Mod {mod_ids[i]}"
-            wid = mod_ids[i] if i < len(mod_ids) else ""
-            installed_mod = by_id.get(wid) if wid else None
-            if installed_mod is None:
+            wid = str(mod_ids[i]).strip() if i < len(mod_ids) and mod_ids[i] else ""
+            if wid and not wid.isdigit():
+                wid = ""
+
+            if wid:
+                installed_mod = by_id.get(wid)
+            else:
                 installed_mod = by_name.get(name.lower())
-                if installed_mod and not wid:
+                if installed_mod and installed_mod.workshop_id.isdigit():
                     wid = installed_mod.workshop_id
+
+            entry_key = f"id:{wid}" if wid else f"name:{name.lower()}:{i}"
+            st = (
+                self._steam.get_item_state(wid)
+                if (wid and self._steam is not None and self._steam.is_connected)
+                else 0
+            )
+            is_installed = (installed_mod is not None and installed_mod.is_valid)
+            is_downloading = bool(st & (STATE_DOWNLOADING | STATE_DOWNLOAD_PENDING))
+            steam_needs_upd = bool(st & STATE_NEEDS_UPDATE)
+
+            remote_info = self._remote_details.get(wid) if wid else None
+            remote_ts = int(remote_info.get("time_updated") or 0) if remote_info else 0
+            local_ts = installed_mod.effective_updated_ts if installed_mod else 0
+            web_needs_upd = remote_ts > 0 and local_ts > 0 and remote_ts > local_ts + 300
+            needs_update = is_installed and (steam_needs_upd or web_needs_upd)
+
+            if is_downloading:
+                dl, tot = self._steam.get_item_download_info(wid) if self._steam else (0, 0)
+                status_txt = self._format_dl_text(st, dl, tot)
+                status_color = QColor("#8EC0F6")
+                status_rank = 0
+            elif not is_installed:
+                status_txt = self._tr.tr("mod_missing")
+                status_color = QColor("#D4B062")
+                status_rank = 1
+            elif needs_update:
+                if remote_ts > 0:
+                    date_str = datetime.fromtimestamp(remote_ts).strftime("%d.%m.%Y")
+                    status_txt = self._tr.tr("mod_update_avail", date=date_str)
+                else:
+                    status_txt = self._tr.tr("mod_needs_update_steam")
+                status_color = QColor("#F0A47B")
+                status_rank = 2
+            elif remote_info is not None:
+                status_txt = self._tr.tr("mod_up_to_date")
+                status_color = QColor("#6CC79E")
+                status_rank = 4
+            else:
+                status_txt = self._tr.tr("mod_installed")
+                status_color = QColor("#6CC79E")
+                status_rank = 5
+
+            default_checked = bool(wid and (not is_installed or needs_update))
+            is_checked = prev_checked.get(entry_key, default_checked) if prev_checked is not None else default_checked
+
+            entries.append(
+                {
+                    "key": entry_key,
+                    "name": name,
+                    "wid": wid,
+                    "installed_mod": installed_mod,
+                    "is_installed": is_installed,
+                    "is_downloading": is_downloading,
+                    "needs_update": needs_update,
+                    "status_txt": status_txt,
+                    "status_color": status_color,
+                    "status_rank": status_rank,
+                    "checked": is_checked,
+                }
+            )
+
+        reverse = self._sort_order == Qt.SortOrder.DescendingOrder
+        if self._sort_col == 0:
+            entries.sort(
+                key=lambda e: (0 if e["checked"] else 1, e["name"].lower()),
+                reverse=reverse,
+            )
+        elif self._sort_col == 1:
+            entries.sort(key=lambda e: e["name"].lower(), reverse=reverse)
+        elif self._sort_col == 2:
+            entries.sort(
+                key=lambda e: (e["status_rank"], e["status_txt"].lower(), e["name"].lower()),
+                reverse=reverse,
+            )
+
+        self.mods_table.setRowCount(len(entries))
+        for i, ent in enumerate(entries):
+            name = ent["name"]
+            wid = ent["wid"]
+            installed_mod = ent["installed_mod"]
+            is_installed = ent["is_installed"]
+            is_downloading = ent["is_downloading"]
+            needs_update = ent["needs_update"]
 
             # Col 0: Centered checkbox
             cb_wrap = QWidget()
@@ -370,18 +489,7 @@ class ServerManageView(QWidget):
             cb.setFixedSize(19, 19)
             cb.setCursor(Qt.CursorShape.PointingHandCursor)
             cb.setEnabled(bool(wid))
-
-            st = (
-                self._steam.get_item_state(wid)
-                if (wid and self._steam is not None and self._steam.is_connected)
-                else 0
-            )
-            is_installed = (installed_mod is not None) or bool(st & STATE_INSTALLED)
-            is_downloading = bool(st & (STATE_DOWNLOADING | STATE_DOWNLOAD_PENDING))
-            needs_update = bool(st & STATE_NEEDS_UPDATE)
-
-            if wid and (not is_installed or needs_update):
-                cb.setChecked(True)
+            cb.setChecked(ent["checked"] and bool(wid))
             cb_lay.addWidget(cb)
             self.mods_table.setCellWidget(i, 0, cb_wrap)
 
@@ -392,27 +500,14 @@ class ServerManageView(QWidget):
             self.mods_table.setItem(i, 1, name_item)
 
             # Col 2: Status
-            if is_downloading:
-                dl, tot = self._steam.get_item_download_info(wid) if self._steam else (0, 0)
-                status_txt = self._format_dl_text(st, dl, tot)
-                status_color = QColor("#C6D0DF")
-            elif needs_update:
-                status_txt = self._tr.tr("mod_needs_update_steam")
-                status_color = QColor("#C6D0DF")
-            elif is_installed:
-                status_txt = self._tr.tr("mod_installed")
-                status_color = QColor("#6CC79E")
-            else:
-                status_txt = self._tr.tr("mod_missing")
-                status_color = QColor("#D4B062")
-
-            status_item = QTableWidgetItem(status_txt)
+            status_item = QTableWidgetItem(ent["status_txt"])
             status_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            status_item.setForeground(status_color)
+            status_item.setForeground(ent["status_color"])
             self.mods_table.setItem(i, 2, status_item)
 
             # Col 3: Per-mod Check, Update/Install, and Steam Workshop link buttons
             act_w = QWidget()
+            act_w.setStyleSheet("background: transparent;")
             act_lay = QHBoxLayout(act_w)
             act_lay.setContentsMargins(4, 3, 4, 3)
             act_lay.setSpacing(5)
@@ -451,6 +546,7 @@ class ServerManageView(QWidget):
 
             self._mod_rows.append(
                 {
+                    "key": ent["key"],
                     "name": name,
                     "wid": wid,
                     "installed_mod": installed_mod,
@@ -539,6 +635,7 @@ class ServerManageView(QWidget):
 
     def _apply_update_results(self, details: Dict[str, dict], show_summary: bool) -> None:
         self.btn_check_all.setEnabled(True)
+        self._remote_details.update(details)
         outdated_count = 0
         missing_count = 0
         ok_count = 0
@@ -995,7 +1092,11 @@ class ServerManageView(QWidget):
             self._server.time = res.time_str
         self._server.third_person = res.third_person
         self._server.password = res.password
-        if res.mods:
+        if res.rules_received:
+            self._server.mods = [m[0] for m in res.mods]
+            self._server.mod_ids = [m[1] for m in res.mods]
+            self._server.modded = bool(res.mods)
+        elif res.mods:
             self._server.mods = [m[0] for m in res.mods]
             self._server.mod_ids = [m[1] for m in res.mods]
             self._server.modded = True

@@ -1,21 +1,22 @@
 (() => {
   const REPO = "lllPredatorlll/DayZServerHub";
   const FALLBACK_RELEASE = {
-    version: "1.0.6",
-    tag: "v1.0.6",
-    installerUrl: `https://github.com/${REPO}/releases/download/v1.0.6/DayZServerHub_Setup_1.0.6.exe`,
-    installerName: "DayZServerHub_Setup_1.0.6.exe",
-    installerSize: 52519264,
-    portableUrl: `https://github.com/${REPO}/releases/download/v1.0.6/DayZServerHub.exe`,
+    version: "1.0.7",
+    tag: "v1.0.7",
+    installerUrl: `https://github.com/${REPO}/releases/download/v1.0.7/DayZServerHub_Setup_1.0.7.exe`,
+    installerName: "DayZServerHub_Setup_1.0.7.exe",
+    installerSize: 52532760,
+    portableUrl: `https://github.com/${REPO}/releases/download/v1.0.7/DayZServerHub.exe`,
     portableName: "DayZServerHub.exe",
-    portableSize: 50883403,
-    sha256: "ba14aabbbcd9b8904f020f6496c2a8e804ae1d07b612050183345f628b6a208f",
-    htmlUrl: `https://github.com/${REPO}/releases/tag/v1.0.6`,
+    portableSize: 50897040,
+    sha256: "528a5190abae4b8788e10da85029a36f8bd49f22a3776e4a9c7708c9a5107446",
+    htmlUrl: `https://github.com/${REPO}/releases/tag/v1.0.7`,
     publishedAt: "",
     notes:
-      "• Added the official MoDiE Software company logo to the About tab.\n" +
-      "• Automatic Downloaded Servers (DL badge, Downloaded-only filter, overlap-aware removal & unused mod cleanup).\n" +
-      "• Pre-launch mod verification & automatic Steam Workshop update checks before launching DayZ.",
+      "• Deep pre-launch mod integrity verification & live A2S auto-query before launch (detects added/removed/replaced server mods and corrupted PBOs).\n" +
+      "• Native Windows Dark Acrylic frosted window theme.\n" +
+      "• Separated Play and Server Manage buttons with independent hover highlighting.\n" +
+      "• Added column sorting to both Server Manage and Mods views.",
   };
 
   const I18N = {

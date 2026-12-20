@@ -1,12 +1,12 @@
 {
   "name": "DayZServerHub",
-  "version": "1.0.6",
-  "tag": "v1.0.6",
+  "version": "1.0.7",
+  "tag": "v1.0.7",
   "asset_name": "DayZServerHub.exe",
-  "size": 50883403,
-  "sha256": "ba14aabbbcd9b8904f020f6496c2a8e804ae1d07b612050183345f628b6a208f",
-  "download_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/download/v1.0.6/DayZServerHub.exe",
-  "installer_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/download/v1.0.6/DayZServerHub_Setup_1.0.6.exe",
-  "html_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/tag/v1.0.6",
-  "notes": "DayZServerHub v1.0.6: added the official MoDiE Software company logo to the About tab."
+  "size": 50897040,
+  "sha256": "528a5190abae4b8788e10da85029a36f8bd49f22a3776e4a9c7708c9a5107446",
+  "download_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/download/v1.0.7/DayZServerHub.exe",
+  "installer_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/download/v1.0.7/DayZServerHub_Setup_1.0.7.exe",
+  "html_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/tag/v1.0.7",
+  "notes": "DayZServerHub v1.0.7: deep pre-launch mod integrity verification & live A2S auto-query before launch, native Windows Dark Acrylic window theme, separated Play & Server Manage buttons with independent hover, and column sorting in Server Manage & Mods views."
 }

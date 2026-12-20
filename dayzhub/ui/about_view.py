@@ -143,7 +143,7 @@ class AboutView(QWidget):
         # Developer / Company / Version recessed block with company logo
         meta_box = QFrame(left_card)
         meta_box.setStyleSheet(
-            "QFrame { background-color: #0B0D11; border: 1px solid #222630; border-radius: 10px; }"
+            "QFrame { background-color: rgba(10, 13, 20, 155); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; }"
         )
         meta_row = QHBoxLayout(meta_box)
         meta_row.setContentsMargins(16, 14, 16, 14)
@@ -259,7 +259,7 @@ class AboutView(QWidget):
         for tech_name, desc_key in tech_specs:
             item = QFrame(right_card)
             item.setStyleSheet(
-                "QFrame { background-color: #0B0D11; border: 1px solid #21252F; border-radius: 9px; }"
+                "QFrame { background-color: rgba(10, 13, 20, 150); border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 9px; }"
             )
             item_lay = QVBoxLayout(item)
             item_lay.setContentsMargins(14, 9, 14, 9)

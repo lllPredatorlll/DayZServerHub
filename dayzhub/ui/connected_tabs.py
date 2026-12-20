@@ -14,9 +14,9 @@ class ConnectedTabBar(QWidget):
 
     tab_selected = Signal(str)
 
-    TAB_BG = QColor("#0B0D11")
-    TAB_BG_TOP = QColor("#0E1117")
-    BORDER_COLOR = QColor("#2A303D")
+    TAB_BG = QColor(10, 13, 20, 172)
+    TAB_BG_TOP = QColor(20, 25, 36, 185)
+    BORDER_COLOR = QColor(255, 255, 255, 30)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)

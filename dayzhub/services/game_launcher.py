@@ -59,17 +59,23 @@ def build_launch_args(
         args.append(f"-connect={server.ip}")
         args.append(f"-port={server.port}")
 
-    # Resolve server mods + additional user mods
+    # Resolve server mods strictly by Workshop ID when present (falls back to name only when no ID)
     mod_paths: List[str] = []
     if installed_mods and server and (server.mod_ids or server.mods):
         by_id, by_name = index_mods_by_id_and_name(installed_mods)
-        for wid in server.mod_ids:
-            if wid in by_id and by_id[wid].path not in mod_paths:
-                mod_paths.append(by_id[wid].path)
-        for mname in server.mods:
-            key = mname.lower()
-            if key in by_name and by_name[key].path not in mod_paths:
-                mod_paths.append(by_name[key].path)
+        mods = server.mods or []
+        mod_ids = server.mod_ids or []
+        count = max(len(mods), len(mod_ids))
+        for i in range(count):
+            wid = str(mod_ids[i]).strip() if i < len(mod_ids) and mod_ids[i] else ""
+            mname = mods[i].strip() if i < len(mods) and mods[i] else ""
+            resolved = None
+            if wid.isdigit():
+                resolved = by_id.get(wid)
+            elif mname:
+                resolved = by_name.get(mname.lower())
+            if resolved is not None and resolved.path not in mod_paths:
+                mod_paths.append(resolved.path)
 
     if settings.additional_mods.strip():
         for extra in settings.additional_mods.split(";"):

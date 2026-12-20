@@ -40,6 +40,7 @@ from dayzhub.services.mod_manager import (
     ModReadinessEntry,
     ModUpdateCheckWorker,
     ServerModsCheckResult,
+    diff_server_mod_lists,
     evaluate_server_mods_readiness,
     index_mods_by_id_and_name,
     open_workshop_item,
@@ -1711,10 +1712,11 @@ class PreLaunchModCheckDialog(ModernDialog):
 
     _STATUS_SORT_ORDER = {
         "downloading": 0,
-        "missing": 1,
-        "outdated": 2,
-        "unknown_id": 3,
-        "ok": 4,
+        "corrupted": 1,
+        "missing": 2,
+        "outdated": 3,
+        "unknown_id": 4,
+        "ok": 5,
     }
 
     def __init__(
@@ -1727,6 +1729,7 @@ class PreLaunchModCheckDialog(ModernDialog):
         settings: Optional[LauncherSettings] = None,
         is_first_launch: bool = False,
         auto_launch_delay_ms: int = 350,
+        auto_query: bool = True,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(
@@ -1745,11 +1748,16 @@ class PreLaunchModCheckDialog(ModernDialog):
         self._rescan_mods_fn = rescan_mods_fn
         self._is_first_launch = is_first_launch
         self._auto_launch_delay_ms = max(0, int(auto_launch_delay_ms))
+        self._auto_query = bool(auto_query)
+        self._pre_query_mods: Tuple[List[str], List[str]] = (list(server.mods), list(server.mod_ids))
+        self._a2s_fallback_note: str = ""
+        self._added_mod_keys: set[str] = set()
 
         self.should_launch: bool = False
         self.mods_all_ready: bool = False
         self.server_updated: bool = False
         self.mods_modified: bool = False
+        self.mods_list_changed: bool = False
 
         self._a2s_worker: Optional[SingleServerA2SWorker] = None
         self._check_worker: Optional[ModUpdateCheckWorker] = None
@@ -1800,11 +1808,21 @@ class PreLaunchModCheckDialog(ModernDialog):
         self.progress_bar.setRange(0, 0)
         self.body_layout.addWidget(self.progress_bar)
 
+        # Info banner when live auto-query detects added/removed server mods
+        self.lbl_changes = QLabel("", self.body_widget)
+        self.lbl_changes.setWordWrap(True)
+        self.lbl_changes.setStyleSheet(
+            "background-color: rgba(20, 40, 62, 0.85); border: 1px solid #2E5A8A; border-radius: 7px;"
+            "padding: 8px 10px; color: #9FD0FF; font-size: 11.5px; font-weight: 600;"
+        )
+        self.lbl_changes.setVisible(False)
+        self.body_layout.addWidget(self.lbl_changes)
+
         # Warning banner (Steam offline / API failure / missing Workshop IDs / download error)
         self.lbl_warn = QLabel("", self.body_widget)
         self.lbl_warn.setWordWrap(True)
         self.lbl_warn.setStyleSheet(
-            "background-color: #221B10; border: 1px solid #594422; border-radius: 7px;"
+            "background-color: rgba(34, 27, 16, 0.88); border: 1px solid #594422; border-radius: 7px;"
             "padding: 8px 10px; color: #ECC47B; font-size: 11.5px;"
         )
         self.lbl_warn.setVisible(False)
@@ -1945,12 +1963,17 @@ class PreLaunchModCheckDialog(ModernDialog):
         self._auto_launch_timer.stop()
         self._stop_workers()
         self.mods_all_ready = False
+        self.mods_list_changed = False
+        self._a2s_fallback_note = ""
+        self._added_mod_keys.clear()
         self._active_wids.clear()
         self._finished_ok.clear()
         self._finished_failed.clear()
         self._mod_progress.clear()
 
         self._show_warn("")
+        self.lbl_changes.setText("")
+        self.lbl_changes.setVisible(False)
         self._set_progress_state("")
         self.progress_bar.setRange(0, 0)
         self.btn_download.setVisible(False)
@@ -1960,16 +1983,23 @@ class PreLaunchModCheckDialog(ModernDialog):
         if self._rescan_mods_fn is not None:
             self._installed_mods = list(self._rescan_mods_fn())
 
-        needs_a2s = (
-            (self._server.modded and not self._server.mod_ids and not self._server.mods)
+        # Always auto-query live server before launch (catches mods added/removed by admin)
+        needs_a2s = bool(
+            self._auto_query
+            or (self._server.modded and not self._server.mod_ids and not self._server.mods)
             or self._server.id.startswith("direct-")
         )
-        if needs_a2s:
+        if needs_a2s and self._server.ip:
+            self._pre_query_mods = (list(self._server.mods), list(self._server.mod_ids))
             self.lbl_status.setStyleSheet("color: #BAC4D4; font-size: 12.5px;")
             self.lbl_status.setText(self._tr.tr("dlg_prelaunch_probing_a2s"))
             self.mods_table.setRowCount(0)
             self._a2s_worker = SingleServerA2SWorker(
-                self._server.ip, self._server.port, self._server.query_port, self
+                self._server.ip,
+                self._server.port,
+                self._server.query_port,
+                parent=self,
+                quick=not self._server.id.startswith("direct-"),
             )
             self._a2s_worker.result_ready.connect(self._on_a2s_ready)
             self._a2s_worker.start()
@@ -1981,7 +2011,13 @@ class PreLaunchModCheckDialog(ModernDialog):
         self._a2s_worker = None
         if self._cleaned_up:
             return
+        has_cached_mods = bool(self._server.mods or self._server.mod_ids)
         if res is None:
+            # If we already have cached mods (or non-direct server), warn and still run deep check
+            if has_cached_mods or (not self._server.modded and not self._server.id.startswith("direct-")):
+                self._a2s_fallback_note = self._tr.tr("dlg_prelaunch_a2s_fallback_warn")
+                self._start_mod_check()
+                return
             self.progress_bar.setRange(0, 100)
             self.progress_bar.setValue(0)
             self._show_warn(self._tr.tr("dlg_prelaunch_a2s_warn"))
@@ -2007,12 +2043,50 @@ class PreLaunchModCheckDialog(ModernDialog):
             self._server.time = res.time_str
         self._server.third_person = res.third_person
         self._server.password = res.password
-        if res.mods:
+
+        if res.rules_received:
+            new_mods = [m[0] for m in res.mods]
+            new_ids = [m[1] for m in res.mods]
+            old_mods, old_ids = self._pre_query_mods
+            had_prior = bool(old_mods or old_ids) and not self._server.id.startswith("direct-")
+            added, removed = diff_server_mod_lists(old_mods, old_ids, new_mods, new_ids)
+
+            self._server.mods = new_mods
+            self._server.mod_ids = new_ids
+            self._server.modded = bool(new_mods)
+
+            if had_prior and (added or removed):
+                self.mods_list_changed = True
+                for name, wid in added:
+                    self._added_mod_keys.add(f"id:{wid}" if wid else f"name:{name.lower()}")
+                details_parts: List[str] = []
+                if added:
+                    names = ", ".join(n for n, _ in added[:3])
+                    if len(added) > 3:
+                        names += f" (+{len(added) - 3})"
+                    details_parts.append(f"+ {names}")
+                if removed:
+                    names = ", ".join(n for n, _ in removed[:3])
+                    if len(removed) > 3:
+                        names += f" (+{len(removed) - 3})"
+                    details_parts.append(f"- {names}")
+                banner = self._tr.tr(
+                    "dlg_prelaunch_mods_changed",
+                    added=len(added),
+                    removed=len(removed),
+                )
+                if details_parts:
+                    banner += "\n" + "   |   ".join(details_parts)
+                self.lbl_changes.setText(banner)
+                self.lbl_changes.setVisible(True)
+        elif has_cached_mods:
+            # A2S_INFO succeeded, but A2S_RULES was dropped/blocked -> safely preserve cached mod list
+            self._a2s_fallback_note = self._tr.tr("dlg_prelaunch_a2s_fallback_warn")
+        elif res.mods:
             self._server.mods = [m[0] for m in res.mods]
             self._server.mod_ids = [m[1] for m in res.mods]
             self._server.modded = True
-        else:
-            self._server.modded = False
+
         self.server_updated = True
         self._start_mod_check()
 
@@ -2103,11 +2177,13 @@ class PreLaunchModCheckDialog(ModernDialog):
         total = len(result.entries)
         ok_cnt = len(result.ok_entries)
         missing_cnt = len(result.missing_entries)
-        outdated_cnt = len(result.outdated_entries)
+        outdated_cnt = len(result.outdated_entries) + len(result.corrupted_entries)
         downloading_cnt = len(result.downloading_entries)
         unresolved_cnt = len(result.unresolved_entries)
 
         if result.is_ready and not api_error:
+            if self._a2s_fallback_note:
+                self._show_warn(self._a2s_fallback_note)
             self.mods_all_ready = True
             self._set_progress_state("ok")
             self.progress_bar.setRange(0, 100)
@@ -2119,6 +2195,8 @@ class PreLaunchModCheckDialog(ModernDialog):
 
         # Warning messages if any
         warnings: List[str] = []
+        if self._a2s_fallback_note:
+            warnings.append(self._a2s_fallback_note)
         if api_error:
             warnings.append(self._tr.tr("dlg_prelaunch_api_warn", error=api_error))
         if unresolved_cnt > 0:
@@ -2194,9 +2272,13 @@ class PreLaunchModCheckDialog(ModernDialog):
         self.mods_table.setRowCount(len(sorted_entries))
 
         for row_idx, entry in enumerate(sorted_entries):
-            title = f"{entry.name}  [{entry.workshop_id}]" if entry.workshop_id else entry.name
+            ekey = f"id:{entry.workshop_id}" if entry.workshop_id else f"name:{entry.name.lower()}"
+            prefix = "+ " if ekey in self._added_mod_keys else ""
+            title = f"{prefix}{entry.name}  [{entry.workshop_id}]" if entry.workshop_id else f"{prefix}{entry.name}"
             name_item = QTableWidgetItem(title)
             name_item.setToolTip(title)
+            if prefix:
+                name_item.setForeground(QColor("#9FD0FF"))
             self.mods_table.setItem(row_idx, 0, name_item)
 
             if checking:
@@ -2205,6 +2287,9 @@ class PreLaunchModCheckDialog(ModernDialog):
             elif entry.status == "ok":
                 status_txt = self._tr.tr("mod_up_to_date")
                 status_color = QColor("#6CC79E")
+            elif entry.status == "corrupted":
+                status_txt = self._tr.tr("dlg_prelaunch_mod_corrupted")
+                status_color = QColor("#FF6B81")
             elif entry.status == "missing":
                 size_part = (
                     f" ({format_size_bytes(entry.remote_file_size)})"
@@ -2380,7 +2465,9 @@ class PreLaunchModCheckDialog(ModernDialog):
 
         # Give Steam up to ~1.6s if it is still flushing a freshly downloaded mod to disk
         by_id, _by_name = index_mods_by_id_and_name(self._installed_mods)
-        missing_on_disk = [wid for wid in self._active_wids if wid not in by_id]
+        missing_on_disk = [
+            wid for wid in self._active_wids if wid not in by_id or not by_id[wid].is_valid
+        ]
         if missing_on_disk and attempt < 2 and self._rescan_mods_fn is not None:
             QTimer.singleShot(800, lambda a=attempt + 1: self._finalize_after_downloads(a))
             return

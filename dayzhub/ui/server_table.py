@@ -35,7 +35,9 @@ COL_MAP = 2
 COL_PLAYERS = 3
 COL_TIME = 4
 COL_PING = 5
-COL_ACTIONS = 6
+COL_PLAY = 6
+COL_MANAGE = 7
+COL_COUNT = 8
 
 ROLE_SERVER = Qt.ItemDataRole.UserRole + 1
 ROLE_SORT = Qt.ItemDataRole.UserRole + 2
@@ -88,7 +90,7 @@ class ServerTableModel(QAbstractTableModel):
         row = self._addr_to_row.get(srv.address)
         if row is not None:
             self._servers[row] = srv
-            self.dataChanged.emit(self.index(row, 0), self.index(row, COL_ACTIONS))
+            self.dataChanged.emit(self.index(row, 0), self.index(row, COL_COUNT - 1))
         else:
             self.beginInsertRows(QModelIndex(), 0, 0)
             self._servers.insert(0, srv)
@@ -135,14 +137,14 @@ class ServerTableModel(QAbstractTableModel):
 
     def retranslate(self, tr: Translator) -> None:
         self._tr = tr
-        self.headerDataChanged.emit(Qt.Orientation.Horizontal, 0, COL_ACTIONS)
+        self.headerDataChanged.emit(Qt.Orientation.Horizontal, 0, COL_COUNT - 1)
 
     # --- Qt overrides ---
     def rowCount(self, parent: QModelIndex = QModelIndex()) -> int:
         return 0 if parent.isValid() else len(self._servers)
 
     def columnCount(self, parent: QModelIndex = QModelIndex()) -> int:
-        return 7
+        return COL_COUNT
 
     def headerData(self, section: int, orientation: Qt.Orientation, role: int = Qt.ItemDataRole.DisplayRole):
         if orientation == Qt.Orientation.Horizontal and role == Qt.ItemDataRole.DisplayRole:
@@ -153,12 +155,13 @@ class ServerTableModel(QAbstractTableModel):
                 self._tr.tr("col_players"),
                 self._tr.tr("col_time"),
                 self._tr.tr("col_ping"),
-                self._tr.tr("col_actions"),
+                "",
+                "",
             ]
             if 0 <= section < len(headers):
                 return headers[section]
         if orientation == Qt.Orientation.Horizontal and role == Qt.ItemDataRole.TextAlignmentRole:
-            if section in (COL_FAV, COL_PLAYERS, COL_TIME, COL_PING, COL_ACTIONS):
+            if section in (COL_FAV, COL_PLAYERS, COL_TIME, COL_PING, COL_PLAY, COL_MANAGE):
                 return int(Qt.AlignmentFlag.AlignCenter)
             return int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
         return None
@@ -217,8 +220,10 @@ class ServerTableModel(QAbstractTableModel):
                 return self._tr.tr("tip_favourite")
             if col == COL_PING:
                 return self._tr.tr("tip_ping_refresh")
-            if col == COL_ACTIONS:
-                return f"{self._tr.tr('tip_play')}  |  {self._tr.tr('tip_manage')}"
+            if col == COL_PLAY:
+                return self._tr.tr("tip_play")
+            if col == COL_MANAGE:
+                return self._tr.tr("tip_manage")
 
         return None
 
@@ -330,32 +335,52 @@ class ServerRowDelegate(QStyledItemDelegate):
         self._font_cell = QFont("Segoe UI", 9)
         self._font_ping = QFont("Segoe UI", 9, QFont.Weight.DemiBold)
         self._font_badge = QFont("Segoe UI", 7, QFont.Weight.Bold)
+        self._hover_row: int = -1
+        self._hover_btn: tuple[int, int] = (-1, -1)
+        self._pressed_btn: tuple[int, int] = (-1, -1)
 
-    def _play_rect(self, cell_rect: QRect) -> QRect:
-        y = cell_rect.top() + (cell_rect.height() - 26) // 2
-        return QRect(cell_rect.left() + 6, y, 28, 26)
+    @staticmethod
+    def action_btn_rect(cell_rect: QRect) -> QRect:
+        w, h = 30, 28
+        x = cell_rect.left() + (cell_rect.width() - w) // 2
+        y = cell_rect.top() + (cell_rect.height() - h) // 2
+        return QRect(x, y, w, h)
 
-    def _manage_rect(self, cell_rect: QRect) -> QRect:
-        y = cell_rect.top() + (cell_rect.height() - 26) // 2
-        return QRect(cell_rect.left() + 38, y, 28, 26)
+    def set_hover_state(
+        self,
+        hover_row: int,
+        hover_btn: tuple[int, int],
+        pressed_btn: Optional[tuple[int, int]] = None,
+    ) -> bool:
+        new_pressed = self._pressed_btn if pressed_btn is None else pressed_btn
+        changed = (
+            hover_row != self._hover_row
+            or hover_btn != self._hover_btn
+            or new_pressed != self._pressed_btn
+        )
+        self._hover_row = hover_row
+        self._hover_btn = hover_btn
+        self._pressed_btn = new_pressed
+        return changed
 
     def paint(self, painter: QPainter, option: QStyleOptionViewItem, index: QModelIndex) -> None:
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = option.rect
+        row = index.row()
         is_selected = bool(option.state & QStyle.StateFlag.State_Selected)
-        is_hover = bool(option.state & QStyle.StateFlag.State_MouseOver)
+        is_row_hover = (row == self._hover_row) or bool(option.state & QStyle.StateFlag.State_MouseOver)
 
-        # Stealth dark obsidian row background with recessed darker selection
+        # Dark acrylic translucent row background with recessed selection
         if is_selected:
-            painter.fillRect(rect, QColor("#090B0E"))
-        elif is_hover:
-            painter.fillRect(rect, QColor("#191C24"))
+            painter.fillRect(rect, QColor(9, 12, 18, 210))
+        elif is_row_hover:
+            painter.fillRect(rect, QColor(28, 34, 46, 155))
         else:
-            painter.fillRect(rect, QColor("#13151B"))
+            painter.fillRect(rect, QColor(15, 18, 25, 115))
 
-        # Subtle divider hairline
-        painter.setPen(QPen(QColor("#1D2029"), 1))
+        # Subtle frosted glass divider hairline
+        painter.setPen(QPen(QColor(255, 255, 255, 14), 1))
         painter.drawLine(rect.left(), rect.bottom(), rect.right(), rect.bottom())
 
         srv: Optional[ServerInfo] = index.data(ROLE_SERVER)
@@ -463,11 +488,11 @@ class ServerRowDelegate(QStyledItemDelegate):
             )
 
         elif col == COL_PING:
-            # Subtle recessed pill cue when hovering row
-            if is_hover:
+            # Subtle recessed pill cue ONLY when hovering this ping cell
+            if (row, COL_PING) == self._hover_btn:
                 pill_r = rect.adjusted(6, 12, -6, -12)
-                painter.setPen(QPen(QColor("#343B49"), 1))
-                painter.setBrush(QColor("#0A0C10"))
+                painter.setPen(QPen(QColor(255, 255, 255, 42), 1))
+                painter.setBrush(QColor(10, 13, 19, 195))
                 painter.drawRoundedRect(pill_r, 6, 6)
 
             painter.setFont(self._font_ping)
@@ -490,25 +515,45 @@ class ServerRowDelegate(QStyledItemDelegate):
                 txt = f"{srv.ping} ms"
             painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, txt)
 
-        elif col == COL_ACTIONS:
-            play_r = self._play_rect(rect)
-            manage_r = self._manage_rect(rect)
+        elif col == COL_PLAY:
+            play_r = self.action_btn_rect(rect)
+            is_btn_hover = (row, COL_PLAY) == self._hover_btn
+            is_btn_pressed = (row, COL_PLAY) == self._pressed_btn
 
-            # Rounded dark recessed Play button
-            painter.setPen(QPen(QColor("#4B5466" if is_hover else "#2A2F3B"), 1))
-            painter.setBrush(QColor("#090B0E" if is_hover else "#0E1015"))
-            painter.drawRoundedRect(play_r, 6, 6)
-            play_pm = svg_pixmap("play" if is_hover else "play_neon", 13)
+            if is_btn_pressed:
+                painter.setPen(QPen(QColor("#2B674D"), 1))
+                painter.setBrush(QColor(10, 28, 20, 235))
+            elif is_btn_hover:
+                painter.setPen(QPen(QColor("#38D389"), 1))
+                painter.setBrush(QColor(15, 42, 30, 225))
+            else:
+                painter.setPen(QPen(QColor(255, 255, 255, 26), 1))
+                painter.setBrush(QColor(14, 18, 26, 175))
+            painter.drawRoundedRect(play_r, 7, 7)
+
+            play_pm = svg_pixmap("play" if (is_btn_hover or is_btn_pressed) else "play_neon", 13)
             painter.drawPixmap(
                 play_r.center().x() - play_pm.width() // 2 + 1,
                 play_r.center().y() - play_pm.height() // 2,
                 play_pm,
             )
 
-            # Rounded dark recessed Manage button
-            painter.setPen(QPen(QColor("#4B5466" if is_hover else "#2A2F3B"), 1))
-            painter.setBrush(QColor("#090B0E" if is_hover else "#0E1015"))
-            painter.drawRoundedRect(manage_r, 6, 6)
+        elif col == COL_MANAGE:
+            manage_r = self.action_btn_rect(rect)
+            is_btn_hover = (row, COL_MANAGE) == self._hover_btn
+            is_btn_pressed = (row, COL_MANAGE) == self._pressed_btn
+
+            if is_btn_pressed:
+                painter.setPen(QPen(QColor("#4F5D78"), 1))
+                painter.setBrush(QColor(12, 16, 24, 235))
+            elif is_btn_hover:
+                painter.setPen(QPen(QColor("#6B7C9C"), 1))
+                painter.setBrush(QColor(28, 35, 50, 225))
+            else:
+                painter.setPen(QPen(QColor(255, 255, 255, 26), 1))
+                painter.setBrush(QColor(14, 18, 26, 175))
+            painter.drawRoundedRect(manage_r, 7, 7)
+
             manage_pm = svg_pixmap("manage", 14)
             painter.drawPixmap(
                 manage_r.center().x() - manage_pm.width() // 2,
@@ -529,26 +574,28 @@ class ServerRowDelegate(QStyledItemDelegate):
                 if col == COL_PING:
                     self.ping_clicked.emit(index)
                     return True
-                if col == COL_ACTIONS:
-                    if self._play_rect(option.rect).contains(pos):
+                if col == COL_PLAY:
+                    if self.action_btn_rect(option.rect).contains(pos):
                         self.play_clicked.emit(index)
                         return True
-                    if self._manage_rect(option.rect).contains(pos):
+                if col == COL_MANAGE:
+                    if self.action_btn_rect(option.rect).contains(pos):
                         self.manage_clicked.emit(index)
                         return True
         return super().editorEvent(event, model, option, index)
 
 
 class ServerTableView(QTableView):
-    """Configured QTableView where NAME stretches with window width and Actions stay pinned right."""
+    """Configured QTableView where NAME stretches with window width and Play / Manage are separate columns."""
 
     DEFAULT_WIDTHS = {
         COL_FAV: 38,
         COL_MAP: 126,
-        COL_PLAYERS: 84,
-        COL_TIME: 78,
-        COL_PING: 78,
-        COL_ACTIONS: 76,
+        COL_PLAYERS: 98,
+        COL_TIME: 82,
+        COL_PING: 82,
+        COL_PLAY: 42,
+        COL_MANAGE: 42,
     }
 
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -560,6 +607,7 @@ class ServerTableView(QTableView):
         self.setAlternatingRowColors(False)
         self.setSortingEnabled(True)
         self.setMouseTracking(True)
+        self.viewport().setMouseTracking(True)
         self.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
@@ -573,21 +621,100 @@ class ServerTableView(QTableView):
         hh.setStretchLastSection(False)
         hh.setMinimumSectionSize(38)
         hh.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self._last_sort_col: int = COL_PLAYERS
+        self._last_sort_order: Qt.SortOrder = Qt.SortOrder.DescendingOrder
+        hh.sectionClicked.connect(self._on_header_section_clicked)
+
+    def _on_header_section_clicked(self, section: int) -> None:
+        if section in (COL_PLAY, COL_MANAGE):
+            self.sortByColumn(self._last_sort_col, self._last_sort_order)
+        else:
+            hh = self.horizontalHeader()
+            self._last_sort_col = hh.sortIndicatorSection()
+            self._last_sort_order = hh.sortIndicatorOrder()
+
+    def _hit_interactive_btn(self, pos) -> tuple[int, tuple[int, int]]:
+        idx = self.indexAt(pos)
+        if not idx.isValid():
+            return -1, (-1, -1)
+        row = idx.row()
+        col = idx.column()
+        if col in (COL_PLAY, COL_MANAGE):
+            cell_rect = self.visualRect(idx)
+            if ServerRowDelegate.action_btn_rect(cell_rect).contains(pos):
+                return row, (row, col)
+            return row, (-1, -1)
+        if col in (COL_FAV, COL_PING):
+            return row, (row, col)
+        return row, (-1, -1)
+
+    def _update_delegate_hover(
+        self,
+        hover_row: int,
+        hover_btn: tuple[int, int],
+        pressed_btn: Optional[tuple[int, int]] = None,
+    ) -> None:
+        delegate = self.itemDelegate()
+        if not isinstance(delegate, ServerRowDelegate):
+            return
+        prev_row = delegate._hover_row
+        if delegate.set_hover_state(hover_row, hover_btn, pressed_btn):
+            if prev_row >= 0:
+                self._repaint_row(prev_row)
+            if hover_row >= 0 and hover_row != prev_row:
+                self._repaint_row(hover_row)
+            elif hover_row >= 0:
+                self._repaint_row(hover_row)
+
+        if hover_btn != (-1, -1):
+            self.viewport().setCursor(Qt.CursorShape.PointingHandCursor)
+        else:
+            self.viewport().unsetCursor()
+
+    def _repaint_row(self, row: int) -> None:
+        m = self.model()
+        if m is None or row < 0 or row >= m.rowCount():
+            return
+        left_rect = self.visualRect(m.index(row, 0))
+        right_rect = self.visualRect(m.index(row, m.columnCount() - 1))
+        if left_rect.isValid() and right_rect.isValid():
+            self.viewport().update(left_rect.united(right_rect))
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        row, btn = self._hit_interactive_btn(event.position().toPoint())
+        self._update_delegate_hover(row, btn)
+        super().mouseMoveEvent(event)
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            row, btn = self._hit_interactive_btn(event.position().toPoint())
+            self._update_delegate_hover(row, btn, pressed_btn=btn)
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        row, btn = self._hit_interactive_btn(event.position().toPoint())
+        self._update_delegate_hover(row, btn, pressed_btn=(-1, -1))
+        super().mouseReleaseEvent(event)
+
+    def leaveEvent(self, event: QEvent) -> None:
+        self._update_delegate_hover(-1, (-1, -1), pressed_btn=(-1, -1))
+        super().leaveEvent(event)
 
     def configure_columns(self, saved_widths: Optional[Dict[str, int]] = None) -> None:
         hh = self.horizontalHeader()
         hh.setSectionResizeMode(COL_FAV, QHeaderView.ResizeMode.Fixed)
-        # COL_NAME automatically stretches/shrinks with window width so COL_ACTIONS stays pinned right
+        # COL_NAME automatically stretches/shrinks with window width so Play & Manage stay pinned right
         hh.setSectionResizeMode(COL_NAME, QHeaderView.ResizeMode.Stretch)
         hh.setSectionResizeMode(COL_MAP, QHeaderView.ResizeMode.Interactive)
         hh.setSectionResizeMode(COL_PLAYERS, QHeaderView.ResizeMode.Interactive)
         hh.setSectionResizeMode(COL_TIME, QHeaderView.ResizeMode.Interactive)
         hh.setSectionResizeMode(COL_PING, QHeaderView.ResizeMode.Interactive)
-        hh.setSectionResizeMode(COL_ACTIONS, QHeaderView.ResizeMode.Fixed)
+        hh.setSectionResizeMode(COL_PLAY, QHeaderView.ResizeMode.Fixed)
+        hh.setSectionResizeMode(COL_MANAGE, QHeaderView.ResizeMode.Fixed)
 
         saved = saved_widths or {}
         for col, default_w in self.DEFAULT_WIDTHS.items():
-            if col in (COL_FAV, COL_ACTIONS):
+            if col in (COL_FAV, COL_PLAY, COL_MANAGE):
                 self.setColumnWidth(col, default_w)
             else:
                 w = saved.get(str(col), default_w)

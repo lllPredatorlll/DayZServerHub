@@ -43,7 +43,12 @@ MONITOR_DEFAULTTONEAREST = 0x00000002
 DWMWA_USE_IMMERSIVE_DARK_MODE = 20
 DWMWA_WINDOW_CORNER_PREFERENCE = 33
 DWMWA_BORDER_COLOR = 34
+DWMWA_SYSTEMBACKDROP_TYPE = 38
 DWMWCP_ROUND = 2
+DWMSBT_TRANSIENTWINDOW = 3  # Windows 11 native Acrylic backdrop
+
+WCA_ACCENT_POLICY = 19
+ACCENT_ENABLE_ACRYLICBLURBEHIND = 4
 
 
 if IS_WINDOWS:
@@ -80,8 +85,24 @@ if IS_WINDOWS:
             ("pt", wintypes.POINT),
         ]
 
+    class ACCENT_POLICY(ctypes.Structure):
+        _fields_ = [
+            ("AccentState", ctypes.c_int),
+            ("AccentFlags", ctypes.c_int),
+            ("GradientColor", ctypes.c_uint32),
+            ("AnimationId", ctypes.c_int),
+        ]
+
+    class WINDOWCOMPOSITIONATTRIBDATA(ctypes.Structure):
+        _fields_ = [
+            ("Attribute", ctypes.c_int),
+            ("Data", ctypes.c_void_p),
+            ("SizeOfData", ctypes.c_size_t),
+        ]
+
     _user32 = ctypes.windll.user32
     _dwmapi = ctypes.windll.dwmapi
+    _SetWindowCompositionAttribute = getattr(_user32, "SetWindowCompositionAttribute", None)
 
     _GetWindowLongPtrW = getattr(_user32, "GetWindowLongPtrW", _user32.GetWindowLongW)
     _SetWindowLongPtrW = getattr(_user32, "SetWindowLongPtrW", _user32.SetWindowLongW)
@@ -110,8 +131,30 @@ if IS_WINDOWS:
     ]
 
 
-def apply_native_frameless_style(hwnd: int, border_color_bgr: int = 0x00322824) -> bool:
-    """Attach native Win32 resize frame, GPU DWM shadow, rounded corners & dark border color."""
+def _apply_win10_acrylic_fallback(hwnd: int, abgr_tint: int = 0xCC16120E) -> bool:
+    """Fallback dark acrylic blur for Windows 10 / Windows 11 21H2 via SetWindowCompositionAttribute."""
+    if not IS_WINDOWS or _SetWindowCompositionAttribute is None:
+        return False
+    try:
+        policy = ACCENT_POLICY()
+        policy.AccentState = ACCENT_ENABLE_ACRYLICBLURBEHIND
+        policy.AccentFlags = 2  # DrawAllBorders
+        policy.GradientColor = abgr_tint
+        policy.AnimationId = 0
+
+        data = WINDOWCOMPOSITIONATTRIBDATA()
+        data.Attribute = WCA_ACCENT_POLICY
+        data.Data = ctypes.addressof(policy)
+        data.SizeOfData = ctypes.sizeof(policy)
+        return bool(_SetWindowCompositionAttribute(wintypes.HWND(hwnd), ctypes.byref(data)))
+    except Exception:
+        return False
+
+
+def apply_native_frameless_style(
+    hwnd: int, border_color_bgr: int = 0x00463A32, enable_acrylic: bool = True
+) -> bool:
+    """Attach native Win32 resize frame, GPU DWM shadow, rounded corners & dark acrylic backdrop."""
     if not IS_WINDOWS or not hwnd:
         return False
     try:
@@ -119,11 +162,11 @@ def apply_native_frameless_style(hwnd: int, border_color_bgr: int = 0x00322824) 
         new_style = style | WS_THICKFRAME | WS_CAPTION | WS_MAXIMIZEBOX | WS_MINIMIZEBOX | WS_SYSMENU
         _SetWindowLongPtrW(hwnd, GWL_STYLE, new_style)
 
-        # Native GPU drop shadow via 1px DWM frame extension
-        margins = MARGINS(0, 0, 0, 1)
+        # Extend DWM glass into full client area when acrylic is enabled, else 1px drop-shadow margin
+        margins = MARGINS(-1, -1, -1, -1) if enable_acrylic else MARGINS(0, 0, 0, 1)
         _dwmapi.DwmExtendFrameIntoClientArea(wintypes.HWND(hwnd), ctypes.byref(margins))
 
-        # Windows 11 dark mode, rounded corners, and matching dark border color (#242832 -> 0x00322824)
+        # Windows 11 dark mode, rounded corners, and subtle frosted glass border color
         dark = ctypes.c_int(1)
         _dwmapi.DwmSetWindowAttribute(
             wintypes.HWND(hwnd), DWMWA_USE_IMMERSIVE_DARK_MODE, ctypes.byref(dark), ctypes.sizeof(dark)
@@ -139,6 +182,17 @@ def apply_native_frameless_style(hwnd: int, border_color_bgr: int = 0x00322824) 
         _dwmapi.DwmSetWindowAttribute(
             wintypes.HWND(hwnd), DWMWA_BORDER_COLOR, ctypes.byref(border), ctypes.sizeof(border)
         )
+
+        if enable_acrylic:
+            backdrop = ctypes.c_int(DWMSBT_TRANSIENTWINDOW)
+            hr = _dwmapi.DwmSetWindowAttribute(
+                wintypes.HWND(hwnd),
+                DWMWA_SYSTEMBACKDROP_TYPE,
+                ctypes.byref(backdrop),
+                ctypes.sizeof(backdrop),
+            )
+            if hr != 0:
+                _apply_win10_acrylic_fallback(hwnd)
 
         _user32.SetWindowPos(
             wintypes.HWND(hwnd),
