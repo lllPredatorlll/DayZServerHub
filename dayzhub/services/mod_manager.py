@@ -8,6 +8,7 @@ import shutil
 import stat
 import subprocess
 import webbrowser
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
@@ -175,31 +176,90 @@ def index_mods_by_id_and_name(mods: List[ModInfo]) -> Tuple[Dict[str, ModInfo], 
     return by_id, by_name
 
 
-def check_workshop_updates(workshop_ids: List[str], timeout: float = 12.0) -> Dict[str, dict]:
-    """Query Steam Web API for latest time_updated, file_size, and title for Workshop IDs."""
-    clean_ids = [wid.strip() for wid in workshop_ids if wid and wid.strip().isdigit()]
+def _format_http_error(exc: Exception) -> str:
+    """Turn verbose requests/urllib3 exceptions into a concise user-facing error label."""
+    if isinstance(exc, requests.exceptions.Timeout):
+        return "Timeout"
+    if isinstance(exc, requests.exceptions.HTTPError):
+        code = getattr(getattr(exc, "response", None), "status_code", None)
+        return f"HTTP {code}" if code else "HTTP error"
+    if isinstance(exc, requests.exceptions.ConnectionError):
+        return "Connection failed"
+    txt = str(exc).strip()
+    if len(txt) > 80:
+        return txt[:77] + "..."
+    return txt or "Network error"
+
+
+def check_workshop_updates(workshop_ids: List[str], timeout: float = 8.0) -> Dict[str, dict]:
+    """Query Steam Web API in parallel small batches for latest time_updated, file_size & title."""
+    clean_ids = list(dict.fromkeys(wid.strip() for wid in workshop_ids if wid and wid.strip().isdigit()))
     if not clean_ids:
         return {}
 
-    results: Dict[str, dict] = {}
-    batch_size = 50
-    for i in range(0, len(clean_ids), batch_size):
-        batch = clean_ids[i : i + batch_size]
+    batch_size = 20
+    batches = [clean_ids[i : i + batch_size] for i in range(0, len(clean_ids), batch_size)]
+    req_timeout = (min(4.5, timeout), timeout)
+    headers = {
+        "Accept-Encoding": "gzip, deflate",
+        "User-Agent": "DayZServerHub/1.0",
+    }
+
+    def _fetch_batch(batch: List[str]) -> Dict[str, dict]:
         payload = {"itemcount": len(batch)}
         for idx, wid in enumerate(batch):
             payload[f"publishedfileids[{idx}]"] = wid
-        resp = requests.post(STEAM_WORKSHOP_DETAILS_API, data=payload, timeout=timeout)
-        resp.raise_for_status()
-        data = resp.json()
-        for detail in data.get("response", {}).get("publishedfiledetails") or []:
-            wid = str(detail.get("publishedfileid") or "")
-            if wid:
-                results[wid] = {
-                    "title": str(detail.get("title") or ""),
-                    "time_updated": int(detail.get("time_updated") or 0),
-                    "file_size": int(detail.get("file_size") or 0),
-                    "result": int(detail.get("result") or 0),
-                }
+
+        last_exc: Optional[Exception] = None
+        for attempt in range(2):
+            try:
+                resp = requests.post(
+                    STEAM_WORKSHOP_DETAILS_API,
+                    data=payload,
+                    headers=headers,
+                    timeout=req_timeout,
+                )
+                resp.raise_for_status()
+                data = resp.json()
+                out: Dict[str, dict] = {}
+                for detail in data.get("response", {}).get("publishedfiledetails") or []:
+                    wid = str(detail.get("publishedfileid") or "")
+                    if wid:
+                        out[wid] = {
+                            "title": str(detail.get("title") or ""),
+                            "time_updated": int(detail.get("time_updated") or 0),
+                            "file_size": int(detail.get("file_size") or 0),
+                            "result": int(detail.get("result") or 0),
+                        }
+                return out
+            except Exception as exc:
+                last_exc = exc
+                if attempt == 0 and isinstance(exc, (requests.exceptions.Timeout, requests.exceptions.ConnectionError)):
+                    continue
+                break
+        assert last_exc is not None
+        raise last_exc
+
+    results: Dict[str, dict] = {}
+    first_error: Optional[Exception] = None
+
+    if len(batches) == 1:
+        try:
+            return _fetch_batch(batches[0])
+        except Exception as exc:
+            raise RuntimeError(_format_http_error(exc)) from exc
+
+    with ThreadPoolExecutor(max_workers=min(3, len(batches))) as pool:
+        futs = [pool.submit(_fetch_batch, b) for b in batches]
+        for fut in as_completed(futs):
+            try:
+                results.update(fut.result())
+            except Exception as exc:
+                if first_error is None:
+                    first_error = exc
+
+    if not results and first_error is not None:
+        raise RuntimeError(_format_http_error(first_error)) from first_error
     return results
 
 

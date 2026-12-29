@@ -1,22 +1,21 @@
 (() => {
   const REPO = "lllPredatorlll/DayZServerHub";
   const FALLBACK_RELEASE = {
-    version: "1.0.7",
-    tag: "v1.0.7",
-    installerUrl: `https://github.com/${REPO}/releases/download/v1.0.7/DayZServerHub_Setup_1.0.7.exe`,
-    installerName: "DayZServerHub_Setup_1.0.7.exe",
-    installerSize: 52532760,
-    portableUrl: `https://github.com/${REPO}/releases/download/v1.0.7/DayZServerHub.exe`,
+    version: "1.0.8",
+    tag: "v1.0.8",
+    installerUrl: `https://github.com/${REPO}/releases/download/v1.0.8/DayZServerHub_Setup_1.0.8.exe`,
+    installerName: "DayZServerHub_Setup_1.0.8.exe",
+    installerSize: 52538064,
+    portableUrl: `https://github.com/${REPO}/releases/download/v1.0.8/DayZServerHub.exe`,
     portableName: "DayZServerHub.exe",
-    portableSize: 50897040,
-    sha256: "528a5190abae4b8788e10da85029a36f8bd49f22a3776e4a9c7708c9a5107446",
-    htmlUrl: `https://github.com/${REPO}/releases/tag/v1.0.7`,
+    portableSize: 50902073,
+    sha256: "444412021df11f1bbbccbfe230a31ffdad3761a43ab8121f75ca0e0723d94c7c",
+    htmlUrl: `https://github.com/${REPO}/releases/tag/v1.0.8`,
     publishedAt: "",
     notes:
-      "• Deep pre-launch mod integrity verification & live A2S auto-query before launch (detects added/removed/replaced server mods and corrupted PBOs).\n" +
-      "• Native Windows Dark Acrylic frosted window theme.\n" +
-      "• Separated Play and Server Manage buttons with independent hover highlighting.\n" +
-      "• Added column sorting to both Server Manage and Mods views.",
+      "• New opaque matte Graphite window theme (removed window transparency & acrylic blur).\n" +
+      "• Resilient pre-launch mod check: falls back to local Steamworks SDK verification & auto-launches cleanly when Steam Web API times out.\n" +
+      "• Parallel small-batch Steam Workshop checks, concise error messages, and DZSA single-server live query fallback when direct UDP A2S is firewalled.",
   };
 
   const I18N = {

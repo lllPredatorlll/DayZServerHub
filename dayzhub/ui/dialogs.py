@@ -923,7 +923,8 @@ class ServerManageDialog(ModernDialog):
             self.val_ping.setText("Timeout")
             return
         self._server.query_port = detected_qp
-        self._server.ping = res.ping_ms
+        if res.ping_ms >= 0:
+            self._server.ping = res.ping_ms
         self._server.online = True
         if res.name:
             self._server.name = res.name
@@ -1812,7 +1813,7 @@ class PreLaunchModCheckDialog(ModernDialog):
         self.lbl_changes = QLabel("", self.body_widget)
         self.lbl_changes.setWordWrap(True)
         self.lbl_changes.setStyleSheet(
-            "background-color: rgba(20, 40, 62, 0.85); border: 1px solid #2E5A8A; border-radius: 7px;"
+            "background-color: #1B2634; border: 1px solid #35577D; border-radius: 7px;"
             "padding: 8px 10px; color: #9FD0FF; font-size: 11.5px; font-weight: 600;"
         )
         self.lbl_changes.setVisible(False)
@@ -1822,7 +1823,7 @@ class PreLaunchModCheckDialog(ModernDialog):
         self.lbl_warn = QLabel("", self.body_widget)
         self.lbl_warn.setWordWrap(True)
         self.lbl_warn.setStyleSheet(
-            "background-color: rgba(34, 27, 16, 0.88); border: 1px solid #594422; border-radius: 7px;"
+            "background-color: #262016; border: 1px solid #5D4A29; border-radius: 7px;"
             "padding: 8px 10px; color: #ECC47B; font-size: 11.5px;"
         )
         self.lbl_warn.setVisible(False)
@@ -2028,7 +2029,8 @@ class PreLaunchModCheckDialog(ModernDialog):
             return
 
         self._server.query_port = detected_qp
-        self._server.ping = res.ping_ms
+        if res.ping_ms >= 0:
+            self._server.ping = res.ping_ms
         self._server.online = True
         if res.name and (not self._server.name or self._server.id.startswith("direct-")):
             self._server.name = res.name
@@ -2193,6 +2195,25 @@ class PreLaunchModCheckDialog(ModernDialog):
             self._auto_launch_timer.start(self._auto_launch_delay_ms)
             return
 
+        # All local mods passed deep integrity check & Steamworks ISteamUGC confirmed 0 updates needed,
+        # even though the optional Steam Web API HTTP check timed out -> auto-launch cleanly!
+        steam_connected = bool(self._steam is not None and self._steam.is_connected)
+        if result.is_ready and api_error and steam_connected:
+            notes: List[str] = []
+            if self._a2s_fallback_note:
+                notes.append(self._a2s_fallback_note)
+            notes.append(self._tr.tr("dlg_prelaunch_api_warn", error=api_error))
+            self._show_warn("\n".join(notes))
+            self.mods_all_ready = True
+            self._set_progress_state("ok")
+            self.progress_bar.setRange(0, 100)
+            self.progress_bar.setValue(100)
+            self.lbl_status.setStyleSheet("color: #6CC79E; font-size: 12.5px; font-weight: 600;")
+            self.lbl_status.setText(self._tr.tr("dlg_prelaunch_steam_ready", count=total))
+            delay = max(self._auto_launch_delay_ms, 850) if self._auto_launch_delay_ms > 0 else 0
+            self._auto_launch_timer.start(delay)
+            return
+
         # Warning messages if any
         warnings: List[str] = []
         if self._a2s_fallback_note:
@@ -2247,17 +2268,24 @@ class PreLaunchModCheckDialog(ModernDialog):
             self.btn_download.setEnabled(True)
             self.btn_download.setVisible(True)
         else:
-            # All local mods exist, but API check failed or unresolved name-only mods exist
+            # All local mods exist & passed deep check, but Web API failed while Steam is offline
+            # (or unresolved name-only mods exist)
+            self._set_progress_state("warn")
             self.lbl_status.setStyleSheet("color: #E8C078; font-size: 12.5px; font-weight: 600;")
-            self.lbl_status.setText(
-                self._tr.tr(
-                    "dlg_prelaunch_summary_need",
-                    missing=missing_cnt + unresolved_cnt,
-                    outdated=outdated_cnt,
-                    ok=ok_cnt,
-                    total=total,
+            if unresolved_cnt == 0 and missing_cnt == 0 and outdated_cnt == 0:
+                self.lbl_status.setText(
+                    self._tr.tr("dlg_prelaunch_local_ready_warn", ok=ok_cnt, total=total)
                 )
-            )
+            else:
+                self.lbl_status.setText(
+                    self._tr.tr(
+                        "dlg_prelaunch_summary_need",
+                        missing=missing_cnt + unresolved_cnt,
+                        outdated=outdated_cnt,
+                        ok=ok_cnt,
+                        total=total,
+                    )
+                )
             self.btn_download.setVisible(False)
 
         self.btn_recheck.setVisible(True)

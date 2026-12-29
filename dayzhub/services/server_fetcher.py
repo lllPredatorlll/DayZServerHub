@@ -11,9 +11,10 @@ from PySide6.QtCore import QThread, Signal
 
 from dayzhub import DAYZ_APP_ID
 from dayzhub.models import ServerInfo
-from dayzhub.services.a2s import measure_server_ping, probe_dayz_server, query_a2s_info
+from dayzhub.services.a2s import A2SResult, measure_server_ping, probe_dayz_server, query_a2s_info
 
 DZSA_SERVERS_API = "https://dayzsalauncher.com/api/v2/launcher/servers/dayz"
+DZSA_SINGLE_QUERY_API = "https://dayzsalauncher.com/api/v1/query/{ip}/{query_port}"
 STEAM_PLAYERS_API = (
     f"https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid={DAYZ_APP_ID}"
 )
@@ -316,8 +317,52 @@ class SinglePingWorker(QThread):
         self.ping_ready.emit(self._server.address, ping_ms, res)
 
 
+def fetch_dzsa_single_server(
+    ip: str, query_port: int, timeout: float = 4.5
+) -> Optional[A2SResult]:
+    """Query DZSA's live single-server endpoint when direct UDP A2S/A2S_RULES is firewalled."""
+    if not ip or not query_port:
+        return None
+    url = DZSA_SINGLE_QUERY_API.format(ip=ip, query_port=int(query_port))
+    try:
+        resp = requests.get(url, headers=HTTP_HEADERS, timeout=(min(3.5, timeout), timeout))
+        if not resp.ok:
+            return None
+        payload = resp.json()
+        item = payload.get("result") if isinstance(payload, dict) else None
+        if not isinstance(item, dict) or not item.get("name"):
+            return None
+        raw_mods = item.get("mods") or []
+        mods: List[Tuple[str, str]] = []
+        for m in raw_mods:
+            if isinstance(m, dict):
+                m_name = str(m.get("name") or "").strip()
+                m_id = str(m.get("steamWorkshopId") or "").strip()
+                if m_name or m_id:
+                    mods.append((m_name or f"Workshop Mod {m_id}", m_id))
+            elif isinstance(m, str) and m.strip():
+                mods.append((m.strip(), ""))
+        return A2SResult(
+            name=str(item.get("name") or "").strip(),
+            map_name=_normalize_map_name(str(item.get("map") or "")),
+            players=int(item.get("players") or 0),
+            max_players=int(item.get("maxPlayers") or 0),
+            password=bool(item.get("password", False)),
+            version=str(item.get("version") or ""),
+            ping_ms=-1,
+            game_port=int(item.get("gamePort") or 0) or None,
+            time_str=str(item.get("time") or ""),
+            third_person=not bool(item.get("firstPersonOnly", False)),
+            first_person=True,
+            mods=mods,
+            rules_received=True,
+        )
+    except Exception:
+        return None
+
+
 class SingleServerA2SWorker(QThread):
-    """Queries a single server with A2S_INFO + A2S_RULES (including mods)."""
+    """Queries a single server with A2S_INFO + A2S_RULES (with DZSA live-query fallback)."""
 
     result_ready = Signal(object, int)  # Optional[A2SResult], detected_query_port
 
@@ -340,4 +385,17 @@ class SingleServerA2SWorker(QThread):
         res, qp = probe_dayz_server(
             self._ip, self._port, self._query_port, timeout=timeout, quick=self._quick
         )
+        # If direct UDP A2S timed out or A2S_RULES was blocked by server DDoS protection,
+        # fall back to DZSA's live single-server query endpoint.
+        if res is None or not res.rules_received:
+            dzsa_res = fetch_dzsa_single_server(self._ip, qp, timeout=4.5)
+            if dzsa_res is not None:
+                if res is not None:
+                    # Keep direct UDP ping and merge fresh DZSA mod list
+                    res.mods = dzsa_res.mods
+                    res.rules_received = True
+                    if not res.name and dzsa_res.name:
+                        res.name = dzsa_res.name
+                else:
+                    res = dzsa_res
         self.result_ready.emit(res, qp)

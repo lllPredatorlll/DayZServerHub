@@ -371,16 +371,16 @@ class ServerRowDelegate(QStyledItemDelegate):
         is_selected = bool(option.state & QStyle.StateFlag.State_Selected)
         is_row_hover = (row == self._hover_row) or bool(option.state & QStyle.StateFlag.State_MouseOver)
 
-        # Dark acrylic translucent row background with recessed selection
+        # Opaque matte graphite row background with recessed selection
         if is_selected:
-            painter.fillRect(rect, QColor(9, 12, 18, 210))
+            painter.fillRect(rect, QColor("#131519"))
         elif is_row_hover:
-            painter.fillRect(rect, QColor(28, 34, 46, 155))
+            painter.fillRect(rect, QColor("#252931"))
         else:
-            painter.fillRect(rect, QColor(15, 18, 25, 115))
+            painter.fillRect(rect, QColor("#1C1F24"))
 
-        # Subtle frosted glass divider hairline
-        painter.setPen(QPen(QColor(255, 255, 255, 14), 1))
+        # Subtle graphite divider hairline
+        painter.setPen(QPen(QColor("#282C34"), 1))
         painter.drawLine(rect.left(), rect.bottom(), rect.right(), rect.bottom())
 
         srv: Optional[ServerInfo] = index.data(ROLE_SERVER)
@@ -390,9 +390,9 @@ class ServerRowDelegate(QStyledItemDelegate):
 
         col = index.column()
 
-        # Left recessed slate indicator bar on selected row
+        # Left recessed graphite-steel indicator bar on selected row
         if is_selected and col == COL_FAV:
-            painter.fillRect(QRect(rect.left(), rect.top() + 5, 3, rect.height() - 10), QColor("#4A5264"))
+            painter.fillRect(QRect(rect.left(), rect.top() + 5, 3, rect.height() - 10), QColor("#687285"))
 
         if col == COL_FAV:
             is_fav = bool(index.data(ROLE_IS_FAV))
@@ -491,8 +491,8 @@ class ServerRowDelegate(QStyledItemDelegate):
             # Subtle recessed pill cue ONLY when hovering this ping cell
             if (row, COL_PING) == self._hover_btn:
                 pill_r = rect.adjusted(6, 12, -6, -12)
-                painter.setPen(QPen(QColor(255, 255, 255, 42), 1))
-                painter.setBrush(QColor(10, 13, 19, 195))
+                painter.setPen(QPen(QColor("#434955"), 1))
+                painter.setBrush(QColor("#14161A"))
                 painter.drawRoundedRect(pill_r, 6, 6)
 
             painter.setFont(self._font_ping)
@@ -522,13 +522,13 @@ class ServerRowDelegate(QStyledItemDelegate):
 
             if is_btn_pressed:
                 painter.setPen(QPen(QColor("#2B674D"), 1))
-                painter.setBrush(QColor(10, 28, 20, 235))
+                painter.setBrush(QColor("#0D2118"))
             elif is_btn_hover:
                 painter.setPen(QPen(QColor("#38D389"), 1))
-                painter.setBrush(QColor(15, 42, 30, 225))
+                painter.setBrush(QColor("#132E22"))
             else:
-                painter.setPen(QPen(QColor(255, 255, 255, 26), 1))
-                painter.setBrush(QColor(14, 18, 26, 175))
+                painter.setPen(QPen(QColor("#343944"), 1))
+                painter.setBrush(QColor("#16181D"))
             painter.drawRoundedRect(play_r, 7, 7)
 
             play_pm = svg_pixmap("play" if (is_btn_hover or is_btn_pressed) else "play_neon", 13)
@@ -544,14 +544,14 @@ class ServerRowDelegate(QStyledItemDelegate):
             is_btn_pressed = (row, COL_MANAGE) == self._pressed_btn
 
             if is_btn_pressed:
-                painter.setPen(QPen(QColor("#4F5D78"), 1))
-                painter.setBrush(QColor(12, 16, 24, 235))
+                painter.setPen(QPen(QColor("#586173"), 1))
+                painter.setBrush(QColor("#13161B"))
             elif is_btn_hover:
-                painter.setPen(QPen(QColor("#6B7C9C"), 1))
-                painter.setBrush(QColor(28, 35, 50, 225))
+                painter.setPen(QPen(QColor("#6E788C"), 1))
+                painter.setBrush(QColor("#2A2F3A"))
             else:
-                painter.setPen(QPen(QColor(255, 255, 255, 26), 1))
-                painter.setBrush(QColor(14, 18, 26, 175))
+                painter.setPen(QPen(QColor("#343944"), 1))
+                painter.setBrush(QColor("#16181D"))
             painter.drawRoundedRect(manage_r, 7, 7)
 
             manage_pm = svg_pixmap("manage", 14)

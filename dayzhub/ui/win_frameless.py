@@ -152,9 +152,9 @@ def _apply_win10_acrylic_fallback(hwnd: int, abgr_tint: int = 0xCC16120E) -> boo
 
 
 def apply_native_frameless_style(
-    hwnd: int, border_color_bgr: int = 0x00463A32, enable_acrylic: bool = True
+    hwnd: int, border_color_bgr: int = 0x00403834, enable_acrylic: bool = False
 ) -> bool:
-    """Attach native Win32 resize frame, GPU DWM shadow, rounded corners & dark acrylic backdrop."""
+    """Attach native Win32 resize frame, GPU DWM shadow, rounded corners & graphite border."""
     if not IS_WINDOWS or not hwnd:
         return False
     try:
@@ -162,11 +162,11 @@ def apply_native_frameless_style(
         new_style = style | WS_THICKFRAME | WS_CAPTION | WS_MAXIMIZEBOX | WS_MINIMIZEBOX | WS_SYSMENU
         _SetWindowLongPtrW(hwnd, GWL_STYLE, new_style)
 
-        # Extend DWM glass into full client area when acrylic is enabled, else 1px drop-shadow margin
+        # Native GPU drop shadow via 1px DWM frame extension (fully opaque client area)
         margins = MARGINS(-1, -1, -1, -1) if enable_acrylic else MARGINS(0, 0, 0, 1)
         _dwmapi.DwmExtendFrameIntoClientArea(wintypes.HWND(hwnd), ctypes.byref(margins))
 
-        # Windows 11 dark mode, rounded corners, and subtle frosted glass border color
+        # Windows 11 dark mode, rounded corners, and matching graphite border (#343840 -> 0x00403834)
         dark = ctypes.c_int(1)
         _dwmapi.DwmSetWindowAttribute(
             wintypes.HWND(hwnd), DWMWA_USE_IMMERSIVE_DARK_MODE, ctypes.byref(dark), ctypes.sizeof(dark)

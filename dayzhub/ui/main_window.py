@@ -82,14 +82,8 @@ class MainWindow(QMainWindow):
 
     def __init__(self) -> None:
         super().__init__()
-        # On Windows, omit FramelessWindowHint so Qt keeps a non-layered ARGB backing store
-        # (required for true hardware-accelerated Windows 11 DWM Dark Acrylic backdrop),
-        # while WM_NCCALCSIZE cleanly removes the native title bar.
-        if IS_WINDOWS:
-            self.setWindowFlags(Qt.WindowType.Window)
-            self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-        else:
-            self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window)
+        self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window)
+        if not IS_WINDOWS:
             self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setMinimumSize(940, 620)
 
@@ -169,7 +163,8 @@ class MainWindow(QMainWindow):
 
     def _build_ui(self) -> None:
         self.outer_container = QWidget(self)
-        self.outer_container.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        if not IS_WINDOWS:
+            self.outer_container.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setCentralWidget(self.outer_container)
 
         self.outer_layout = QVBoxLayout(self.outer_container)

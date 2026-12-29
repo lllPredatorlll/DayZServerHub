@@ -289,6 +289,8 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "dlg_prelaunch_mod_corrupted": "Corrupted / incomplete",
         "dlg_prelaunch_a2s_fallback_warn": "Live server query timed out — checking cached mod list instead.",
         "dlg_prelaunch_mods_changed": "Server mod list changed: +{added} added, -{removed} removed",
+        "dlg_prelaunch_steam_ready": "All {count} mods verified locally & via Steam — launching DayZ...",
+        "dlg_prelaunch_local_ready_warn": "All local mods verified ({ok}/{total}), online update check unavailable",
     },
     "ru": {
         "online_loading": "ЗАГРУЗКА...",
@@ -552,6 +554,8 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "dlg_prelaunch_mod_corrupted": "Повреждён / неполный",
         "dlg_prelaunch_a2s_fallback_warn": "Сервер не ответил на прямой A2S-опрос — используется кэшированный список модов.",
         "dlg_prelaunch_mods_changed": "Список модов сервера изменился: +{added} добавлено, -{removed} удалено",
+        "dlg_prelaunch_steam_ready": "Все моды ({count}) проверены локально и через Steam — запускаем DayZ...",
+        "dlg_prelaunch_local_ready_warn": "Все локальные моды проверены ({ok}/{total}), онлайн-проверка обновлений недоступна",
     },
     "uk": {
         "online_loading": "ЗАВАНТАЖЕННЯ...",
@@ -815,6 +819,8 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "dlg_prelaunch_mod_corrupted": "Пошкоджений / неповний",
         "dlg_prelaunch_a2s_fallback_warn": "Сервер не відповів на прямий A2S-опитування — використовується кешований список модів.",
         "dlg_prelaunch_mods_changed": "Список модів сервера змінився: +{added} додано, -{removed} видалено",
+        "dlg_prelaunch_steam_ready": "Усі моди ({count}) перевірено локально та через Steam — запускаємо DayZ...",
+        "dlg_prelaunch_local_ready_warn": "Усі локальні моди перевірено ({ok}/{total}), онлайн-перевірка оновлень недоступна",
     },
     "de": {
         "online_loading": "LADEN...",
@@ -1078,6 +1084,8 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "dlg_prelaunch_mod_corrupted": "Beschädigt / unvollständig",
         "dlg_prelaunch_a2s_fallback_warn": "Live-Serverabfrage fehlgeschlagen — zwischengespeicherte Mod-Liste wird geprüft.",
         "dlg_prelaunch_mods_changed": "Mod-Liste des Servers geändert: +{added} hinzugefügt, -{removed} entfernt",
+        "dlg_prelaunch_steam_ready": "Alle {count} Mods lokal & über Steam geprüft — DayZ wird gestartet...",
+        "dlg_prelaunch_local_ready_warn": "Alle lokalen Mods geprüft ({ok}/{total}), Online-Updateprüfung nicht verfügbar",
     },
     "fr": {
         "online_loading": "CHARGEMENT...",
@@ -1341,6 +1349,8 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "dlg_prelaunch_mod_corrupted": "Corrompu / incomplet",
         "dlg_prelaunch_a2s_fallback_warn": "Requête serveur en direct expirée — vérification de la liste en cache.",
         "dlg_prelaunch_mods_changed": "Liste des mods du serveur modifiée : +{added} ajouté(s), -{removed} retiré(s)",
+        "dlg_prelaunch_steam_ready": "Tous les {count} mods vérifiés localement et via Steam — lancement de DayZ...",
+        "dlg_prelaunch_local_ready_warn": "Tous les mods locaux vérifiés ({ok}/{total}), vérification en ligne indisponible",
     },
     "es": {
         "online_loading": "CARGANDO...",
@@ -1604,6 +1614,8 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "dlg_prelaunch_mod_corrupted": "Dañado / incompleto",
         "dlg_prelaunch_a2s_fallback_warn": "La consulta directa A2S agotó el tiempo — se verifica la lista en caché.",
         "dlg_prelaunch_mods_changed": "La lista de mods del servidor cambió: +{added} añadidos, -{removed} eliminados",
+        "dlg_prelaunch_steam_ready": "Todos los {count} mods verificados localmente y por Steam — iniciando DayZ...",
+        "dlg_prelaunch_local_ready_warn": "Todos los mods locales verificados ({ok}/{total}), comprobación en línea no disponible",
     },
     "pl": {
         "online_loading": "ŁADOWANIE...",
@@ -1867,6 +1879,8 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "dlg_prelaunch_mod_corrupted": "Uszkodzony / niekompletny",
         "dlg_prelaunch_a2s_fallback_warn": "Bezpośrednie zapytanie A2S nie powiodło się — sprawdzam zapisaną listę modów.",
         "dlg_prelaunch_mods_changed": "Lista modów serwera zmieniła się: +{added} dodano, -{removed} usunięto",
+        "dlg_prelaunch_steam_ready": "Wszystkie {count} mody zweryfikowane lokalnie i przez Steam — uruchamianie DayZ...",
+        "dlg_prelaunch_local_ready_warn": "Wszystkie lokalne mody zweryfikowane ({ok}/{total}), sprawdzanie online niedostępne",
     },
     "zh": {
         "online_loading": "加载中...",
@@ -2130,6 +2144,8 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "dlg_prelaunch_mod_corrupted": "已损坏 / 不完整",
         "dlg_prelaunch_a2s_fallback_warn": "实时 A2S 查询超时 — 将使用缓存的模组列表进行检查。",
         "dlg_prelaunch_mods_changed": "服务器模组列表已变更：新增 +{added}，移除 -{removed}",
+        "dlg_prelaunch_steam_ready": "全部 {count} 个模组已通过本地与 Steam 校验 — 正在启动 DayZ...",
+        "dlg_prelaunch_local_ready_warn": "本地模组已全部校验 ({ok}/{total})，在线更新检查暂不可用",
     },
 }
 

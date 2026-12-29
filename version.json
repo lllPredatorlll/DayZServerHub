@@ -1,12 +1,12 @@
 {
   "name": "DayZServerHub",
-  "version": "1.0.7",
-  "tag": "v1.0.7",
+  "version": "1.0.8",
+  "tag": "v1.0.8",
   "asset_name": "DayZServerHub.exe",
-  "size": 50897040,
-  "sha256": "528a5190abae4b8788e10da85029a36f8bd49f22a3776e4a9c7708c9a5107446",
-  "download_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/download/v1.0.7/DayZServerHub.exe",
-  "installer_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/download/v1.0.7/DayZServerHub_Setup_1.0.7.exe",
-  "html_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/tag/v1.0.7",
-  "notes": "DayZServerHub v1.0.7: deep pre-launch mod integrity verification & live A2S auto-query before launch, native Windows Dark Acrylic window theme, separated Play & Server Manage buttons with independent hover, and column sorting in Server Manage & Mods views."
+  "size": 50902073,
+  "sha256": "444412021df11f1bbbccbfe230a31ffdad3761a43ab8121f75ca0e0723d94c7c",
+  "download_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/download/v1.0.8/DayZServerHub.exe",
+  "installer_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/download/v1.0.8/DayZServerHub_Setup_1.0.8.exe",
+  "html_url": "https://github.com/lllPredatorlll/DayZServerHub/releases/tag/v1.0.8",
+  "notes": "DayZServerHub v1.0.8: matte opaque Graphite window theme (removed transparency & acrylic blur), resilient pre-launch mod verification with Steamworks SDK fallback & auto-launch on Web API timeouts, parallel small-batch Steam Workshop checks, and DZSA single-server live query fallback."
 }
